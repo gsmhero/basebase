@@ -299,3 +299,26 @@ input[type=checkbox],input[type=radio]{width:auto}
 }
 @media (max-width:520px){.auth .link{display:none}.pgrid{grid-template-columns:repeat(2,1fr);gap:12px}.pcard-body{padding:10px 12px 12px}.price{font-size:15px}.tool{width:36px}.line{grid-template-columns:64px 1fr}.line>:last-child{grid-column:1/-1}.line .th{width:64px;height:64px}}
 .payopt{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:6px 0;cursor:pointer;font-size:15px}.payopt>*{flex:0 0 auto;min-width:0}.payopt input{margin:0}
+
+/* product importer */
+.imp-up{display:grid;gap:14px;margin-bottom:22px}
+.imp-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.imp-pick{cursor:pointer}
+.imp-hint{line-height:1.4}
+.imp-name{min-width:260px;max-width:420px;padding:14px 18px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-card{padding:24px}
+.imp-reparse{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px;font-size:13px}
+.imp-reparse input[type=number]{width:72px}
+.imp-scroll{overflow-x:auto}
+.imp-tbl select,.imp-tbl input[type=text]{width:100%;min-width:150px}
+.imp-ex{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-actions{display:flex;gap:14px;justify-content:flex-end;align-items:center;margin-top:22px;flex-wrap:wrap}
+.imp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.imp-stats>div{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.imp-stats b{display:block;font-size:24px}.imp-stats span{font-size:12px;color:var(--muted)}
+.imp-stats .bad b{color:var(--bad)}
+.imp-errs{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px}
+.imp-errs li{padding:8px 12px;border-radius:10px;background:var(--bad-s);color:var(--bad)}
+.imp-errs.warn li{background:var(--warn-s);color:var(--warn)}
+.imp-bar{height:12px;border-radius:99px;background:var(--soft);overflow:hidden;margin:12px 0}
+.imp-bar i{display:block;height:100%;background:linear-gradient(135deg,#d9b25f,#b8893a);transition:width .3s}

@@ -18,7 +18,7 @@ if ($sub === '') {
     }
     $items = rows("SELECT p.*, c.name cat_name, (SELECT COUNT(*) FROM collection_items ci WHERE ci.product_id = p.id) collectors FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.status <> 'archived' AND (p.vendor_id = ? OR ?) ORDER BY p.id DESC", [$vid, $u['role'] === 'admin' ? 1 : 0]);
     layout('My products', function () use ($items) { ?>
-    <div class="card-h"><div><h2 style="margin:0">My products</h2><span class="muted"><?= count($items) ?> listed</span></div><a class="btn gold" href="/cabinet/products/new"><?= ico('plus', 16) ?> Add product</a></div>
+    <div class="card-h"><div><h2 style="margin:0">My products</h2><span class="muted"><?= count($items) ?> listed</span></div><div class="row" style="gap:12px;flex:none;flex-wrap:nowrap"><a class="btn gold" href="/cabinet/import"><?= ico('upload', 16) ?> Import</a><a class="btn gold" href="/cabinet/products/new"><?= ico('plus', 16) ?> Add product</a></div></div>
     <?php if ($items): ?><div class="mini-grid">
       <?php foreach ($items as $p): ?><article class="pcard"><a class="pcard-img" href="/product/<?= $p['id'] ?>"><?= pimg($p) ?></a>
         <div class="pcard-body"><a class="pcard-title" href="/product/<?= $p['id'] ?>"><?= e($p['title']) ?></a>

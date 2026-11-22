@@ -112,4 +112,8 @@
 
   // chat scroll
   const m = $('.msgs'); if (m) m.scrollTop = m.scrollHeight;
+  // product importer: show the chosen file name; continue a running import by itself
+  $$('input[type=file][data-pick]').forEach(i => i.addEventListener('change', () => { const t = $(i.dataset.pick); if (t) t.textContent = i.files[0] ? i.files[0].name : ''; }));
+  $$('form[data-autorun]').forEach(f => setTimeout(() => f.submit(), 400));
+
 })();

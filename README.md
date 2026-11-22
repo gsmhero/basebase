@@ -12,3 +12,7 @@ Secrets: DB_HOST DB_NAME DB_USER DB_PASS · FTP_HOST FTP_USER FTP_PASS FTP_PATH 
 1. Import `database/schema.sql` into the DB once (phpMyAdmin).
 2. Point the web root of basebase.ru at `DEPLOY_PATH/public` (otherwise the health check falls back to `/public/health.php`).
 3. Push to `main` to deploy.
+
+## Product import (cabinet → My products → Import)
+Sellers upload an `.xlsx` / `.csv` export (OZON, Wildberries, Yandex Market or any table), map the columns in the Fields Converter, check the preview and import. Products are matched by SKU (Article), so re-importing updates instead of duplicating. Mappings can be saved as templates per seller (`import_templates`).
+Code: `src/import/` (`SheetReader` dependency-free xlsx/csv reader, `ImportKit` shared header detection / mapping / templates, `catalog.php` field rules, `BbImport` validation + DB writes), page `src/pages/cabinet/import.php`. Working files live in `storage/import/` (removed after 2 days). Tests: `php tests/import-test.php`.
