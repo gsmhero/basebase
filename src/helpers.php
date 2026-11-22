@@ -176,6 +176,41 @@ function save_upload(array $f): ?string {
     $name = bin2hex(random_bytes(8)) . '.' . $ext;
     return move_uploaded_file($f['tmp_name'], "$dir/$name") ? "/uploads/$name" : null;
 }
+/** Downloads a remote image (https only, no private addresses, ≤5 MB) into /uploads. */
+function api_fetch_image(string $url): ?string {
+    $bytes = null;
+    for ($hop = 0; $hop < 4 && $bytes === null; $hop++) {   // follow up to 3 redirects, checking every host
+        $p = parse_url($url);
+        if (!$p || ($p['scheme'] ?? '') !== 'https' || empty($p['host'])) return null;
+        $ip = gethostbyname($p['host']);
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return null;
+        $ua = 'Mozilla/5.0 (compatible; BasebaseImporter/1.0; +https://basebase.ru)';   // many CDNs (Ozon, WB…) refuse an unknown or empty agent
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_USERAGENT => $ua,
+                CURLOPT_HTTPHEADER => ['Accept: image/avif,image/webp,image/*,*/*;q=0.8'], CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_MAXFILESIZE => 5 * 1024 * 1024 + 1, CURLOPT_HEADER => false,
+                CURLOPT_HEADERFUNCTION => function ($c, $h) use (&$loc) { if (stripos($h, 'location:') === 0) $loc = trim(substr($h, 9)); return strlen($h); }]);
+            $loc = null; $body = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+            if ($code >= 300 && $code < 400 && $loc) { $url = preg_match('~^https?://~i', $loc) ? $loc : ($p['scheme'] . '://' . $p['host'] . '/' . ltrim($loc, '/')); continue; }
+            if ($code !== 200 || !is_string($body)) return null;
+            $bytes = $body;
+        } else {
+            $fp = @fopen($url, 'rb', false, stream_context_create(['http' => ['timeout' => 12, 'follow_location' => 1, 'max_redirects' => 3, 'user_agent' => $ua, 'header' => "Accept: image/*,*/*;q=0.8\r\n"]]));
+            if (!$fp) return null;
+            $bytes = stream_get_contents($fp, 5 * 1024 * 1024 + 1); fclose($fp);
+            if ($bytes === false) return null;
+        }
+    }
+    if ($bytes === null || $bytes === '' || strlen($bytes) > 5 * 1024 * 1024) return null;
+    $info = @getimagesizefromstring($bytes);
+    $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][$info['mime'] ?? ''] ?? null;
+    if (!$ext) return null;
+    $dir = ROOT . '/public/uploads';
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    $name = bin2hex(random_bytes(8)) . '.' . $ext;
+    return file_put_contents("$dir/$name", $bytes) !== false ? "/uploads/$name" : null;
+}
+
 function save_uploads(string $field): array {
     $out = [];
     if (empty($_FILES[$field]['name']) || !is_array($_FILES[$field]['name'])) return $out;
@@ -221,6 +256,7 @@ function ico(string $n, int $s = 20): string {
         'shield' => '<path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5Z"/><path d="m9 12 2 2 4-4"/>',
         'zap' => '<path d="M13 2 3 14h9l-1 8 10-12h-9Z"/>',
         'home' => '<path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/>',
+        'upload' => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
         'eye' => '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     ];
     return '<svg class="ico" width="' . $s . '" height="' . $s . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($i[$n] ?? '') . '</svg>';
@@ -346,27 +382,60 @@ function layout(string $title, callable $body, array $opt = []): void {
 <?php
 }
 
-function cabinet_open(array $u, string $path): void {
+/**
+ * Order of the cabinet sidebar. Change the order here only: entries a user may not see are skipped
+ * (visibility rules live in cabinet_menu_items()); keys missing from this list are appended at the end.
+ * Grouping: workspace · products · sales · shop & content · money · communication · admin · account.
+ */
+const CABINET_MENU_ORDER = [
+    'dash',        // Dashboard
+    'products',    // My products
+    'collection',  // Product collection
+    'orders',      // Orders manager
+    'stats',       // Selling stats
+    'shop',        // My shop page
+    'blog',        // My blog
+    'profile',     // Profile & wallet
+    'team',        // Team
+    'messenger',   // Messenger
+    'users',       // Users manager   (admin only)
+    'agents',      // Agents manager  (admin only)
+    'settings',    // Settings
+    'agent',       // Partner site    (agent accounts)
+];
+
+/** Menu entries this user may see, keyed by menu key: [href, icon, label]. */
+function cabinet_menu_items(array $u): array {
     $sub = $u['sub'];
     $shop = can_supply($u) || can_resell($u);
-    $items = $sub ? [] : [['/cabinet', 'grid', 'Dashboard']];
-    if ($shop && !empty($u['slug'])) $items[] = ['/shop/' . $u['slug'], 'shop', 'My shop page'];
-    if ($shop && has_perm($u, 'products') && can_supply($u)) $items[] = ['/cabinet/products', 'box', 'My products'];
-    if (has_perm($u, 'orders')) $items[] = ['/cabinet/orders', 'truck', $shop ? 'Orders manager' : 'My orders'];
-    if ($shop && !$sub) $items[] = ['/cabinet/stats', 'chart', 'Selling stats'];
-    if (has_perm($u, 'messages')) $items[] = ['/cabinet/messenger', 'msg', 'Messenger'];
-    if ($shop && !$sub) $items[] = ['/cabinet/profile', 'wallet', 'Profile & wallet'];
-    if (can_resell($u) && has_perm($u, 'products')) $items[] = ['/cabinet/collection', 'layers', 'Product collection'];
-    if ($shop && has_perm($u, 'blog')) $items[] = ['/cabinet/blog', 'edit', 'My blog'];
-    if ($shop && !$sub) $items[] = ['/cabinet/team', 'users', 'Team'];
-    if (!$sub) $items[] = ['/cabinet/settings', 'settings', 'Settings'];
-    if ($u['role'] === 'agent' && !$sub) $items[] = ['/cabinet/agent', 'share', 'Partner site'];
-    if ($u['role'] === 'admin') { $items[] = ['/admin/users', 'users', 'Users manager']; $items[] = ['/admin/agents', 'share', 'Agents manager']; }
+    $m = [];
+    if (!$sub) $m['dash'] = ['/cabinet', 'grid', 'Dashboard'];
+    if ($shop && !empty($u['slug'])) $m['shop'] = ['/shop/' . $u['slug'], 'shop', 'My shop page'];
+    if ($shop && has_perm($u, 'products') && can_supply($u)) $m['products'] = ['/cabinet/products', 'box', 'My products'];
+    if (has_perm($u, 'orders')) $m['orders'] = ['/cabinet/orders', 'truck', $shop ? 'Orders manager' : 'My orders'];
+    if ($shop && !$sub) $m['stats'] = ['/cabinet/stats', 'chart', 'Selling stats'];
+    if (has_perm($u, 'messages')) $m['messenger'] = ['/cabinet/messenger', 'msg', 'Messenger'];
+    if ($shop && !$sub) $m['profile'] = ['/cabinet/profile', 'wallet', 'Profile & wallet'];
+    if (can_resell($u) && has_perm($u, 'products')) $m['collection'] = ['/cabinet/collection', 'layers', 'Product collection'];
+    if ($shop && has_perm($u, 'blog')) $m['blog'] = ['/cabinet/blog', 'edit', 'My blog'];
+    if ($shop && !$sub) $m['team'] = ['/cabinet/team', 'users', 'Team'];
+    if (!$sub) $m['settings'] = ['/cabinet/settings', 'settings', 'Settings'];
+    if ($u['role'] === 'agent' && !$sub) $m['agent'] = ['/cabinet/agent', 'share', 'Partner site'];
+    if ($u['role'] === 'admin') { $m['users'] = ['/admin/users', 'users', 'Users manager']; $m['agents'] = ['/admin/agents', 'share', 'Agents manager']; }
+    return $m;
+}
+
+function cabinet_open(array $u, string $path): void {
+    $sub = $u['sub'];
+    $all = cabinet_menu_items($u);
+    $items = [];
+    foreach (CABINET_MENU_ORDER as $k) if (isset($all[$k])) $items[] = $all[$k];
+    foreach ($all as $k => $it) if (!in_array($k, CABINET_MENU_ORDER, true)) $items[] = $it;
     ?>
 <main class="wrap cab">
   <aside class="side" id="side">
     <div class="side-user"><span class="av"><?= e(mb_strtoupper(mb_substr($u['name'] ?: $u['email'], 0, 1))) ?></span><div><b><?= e($u['name'] ?: 'Member') ?></b><small><?= $sub ? 'Staff · ' . e($u['shop_name']) : e(role_label($u['role'])) ?></small></div></div>
-    <?php foreach ($items as [$href, $ic, $label]): $on = $href === '/cabinet' ? $path === '/cabinet' : str_starts_with($path, $href); ?>
+    <?php foreach ($items as [$href, $ic, $label]): $on = $href === '/cabinet' ? $path === '/cabinet' : (str_starts_with($path, $href) || ($href === '/cabinet/products' && str_starts_with($path, '/cabinet/import'))); ?>
       <a href="<?= e($href) ?>" class="<?= $on ? 'on' : '' ?>"><?= ico($ic, 18) ?><span><?= e($label) ?></span></a>
     <?php endforeach; ?>
     <form method="post" action="/logout"><?= csrf_field() ?><button class="side-out"><?= ico('logout', 18) ?><span>Log out</span></button></form>
