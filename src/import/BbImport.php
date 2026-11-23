@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+/* The importer is a standalone library: outside Basebase (tests, Sysfera) these fall back to the English text. Inside Basebase src/i18n.php defines the real ones. */
+if (!function_exists('t')) { function t(string $key, array $p = []): string { $m = []; foreach ($p as $k => $v) $m['{' . $k . '}'] = (string)$v; return strtr($key, $m); } }
+if (!function_exists('N_')) { function N_(string $s): string { return $s; } }
+
 /**
  * Basebase product import: validation / planning (pure, unit-tested) and the thin database layer.
  * Parsing and column mapping live in SheetReader + ImportKit (shared with Sysfera).
@@ -33,31 +37,32 @@ final class BbImport {
      *   action: create | update | error ; d = normalised values (only what the row provides)
      */
     public static function plan(array $row, ?array $existing, array $opts, callable $category): array {
-        $v = $row['v']; $errors = []; $warn = [];
+        $v = $row['v']; $errors = []; $warn = []; $priceBad = false;
         foreach ($row['errors'] as $e) {
-            $label = ['price' => 'Price', 'promo' => 'Promo Price', 'stock' => 'Stock'][$e['field']] ?? $e['field'];
-            $errors[] = $label . ': “' . $e['value'] . '” is not a valid ' . ($e['code'] === 'bad_int' ? 'number' : 'amount') . '.';
+            $label = ['price' => t('Price'), 'promo' => t('Promo Price'), 'stock' => t('Stock')][$e['field']] ?? $e['field'];
+            $errors[] = $e['code'] === 'bad_int' ? t('{label}: “{value}” is not a valid number.', ['label' => $label, 'value' => $e['value']]) : t('{label}: “{value}” is not a valid amount.', ['label' => $label, 'value' => $e['value']]);
+            if ($e['field'] === 'price') $priceBad = true;
         }
         $d = [];
         $sku = trim((string)($v['sku'] ?? ''));
-        if ($sku !== '') { if (ImportKit::len($sku) > 80) { $warn[] = 'SKU is longer than 80 characters and was cut.'; $sku = ImportKit::cut($sku, 80); } $d['sku'] = $sku; }
-        elseif (!$existing) $warn[] = 'No SKU in this row: re-importing the file will match it by product name.';
+        if ($sku !== '') { if (ImportKit::len($sku) > 80) { $warn[] = t('SKU is longer than 80 characters and was cut.'); $sku = ImportKit::cut($sku, 80); } $d['sku'] = $sku; }
+        elseif (!$existing) $warn[] = t('No SKU in this row: re-importing the file will match it by product name.');
 
         $title = trim((string)($v['title'] ?? ''));
-        if ($title !== '') { if (ImportKit::len($title) > 255) { $warn[] = 'Name is longer than 255 characters and was cut.'; $title = ImportKit::cut($title, 255); } $d['title'] = $title; }
-        elseif (!$existing) $errors[] = 'Product name is missing.';
+        if ($title !== '') { if (ImportKit::len($title) > 255) { $warn[] = t('Name is longer than 255 characters and was cut.'); $title = ImportKit::cut($title, 255); } $d['title'] = $title; }
+        elseif (!$existing) $errors[] = t('Product name is missing.');
 
         $price = $v['price'] ?? null;
-        if ($price !== null && $price <= 0) { $errors[] = 'Price must be greater than zero.'; $price = null; }
-        if ($price === null && !$existing && !array_filter($errors, fn($m) => str_starts_with($m, 'Price'))) $errors[] = 'Price is missing.';
+        if ($price !== null && $price <= 0) { $errors[] = t('Price must be greater than zero.'); $priceBad = true; $price = null; }
+        if ($price === null && !$existing && !$priceBad) $errors[] = t('Price is missing.');
         if ($price !== null) $d['price'] = round($price, 2);
 
         if (array_key_exists('promo', $v)) {
             $basis = $d['price'] ?? ($existing ? (float)$existing['price'] : 0.0);
             if ($v['promo'] > 0 && $v['promo'] < $basis) $d['promo'] = round($v['promo'], 2);
-            else $warn[] = 'Promo Price must be lower than Price: ignored.';
+            else $warn[] = t('Promo Price must be lower than Price: ignored.');
         }
-        if (array_key_exists('stock', $v)) { if ($v['stock'] < 0) { $warn[] = 'Negative stock set to 0.'; $d['stock'] = 0; } else $d['stock'] = min(10000000, $v['stock']); }
+        if (array_key_exists('stock', $v)) { if ($v['stock'] < 0) { $warn[] = t('Negative stock set to 0.'); $d['stock'] = 0; } else $d['stock'] = min(10000000, $v['stock']); }
 
         $short = trim((string)($v['short'] ?? ''));
         if ($short !== '') $d['short'] = ImportKit::cut($short, 500);
@@ -66,19 +71,19 @@ final class BbImport {
 
         if (!empty($v['category'])) {
             $cid = $category((string)$v['category']);
-            if ($cid) $d['category'] = $cid; else $warn[] = 'Category “' . ImportKit::cut((string)$v['category'], 60) . '” does not exist on Basebase: left empty.';
+            if ($cid) $d['category'] = $cid; else $warn[] = t('Category “{name}” does not exist on Basebase: left empty.', ['name' => ImportKit::cut((string)$v['category'], 60)]);
         }
 
         if (!empty($v['images'])) {
             $urls = [];
             foreach ($v['images'] as $u) { if (str_starts_with(strtolower($u), 'http://')) $u = 'https://' . substr($u, 7); $urls[] = $u; }
-            if (count($urls) > self::MAX_IMAGES) $warn[] = 'Only the first ' . self::MAX_IMAGES . ' images are used.';
+            if (count($urls) > self::MAX_IMAGES) $warn[] = t('Only the first {n} images are used.', ['n' => self::MAX_IMAGES]);
             $d['images'] = array_slice($urls, 0, self::MAX_IMAGES);
         }
 
         $attrs = [];
         foreach (array_slice($row['attrs'], 0, 60) as $a) $attrs[] = $a;
-        if (count($row['attrs']) > 60) $warn[] = 'Only the first 60 characteristics are kept.';
+        if (count($row['attrs']) > 60) $warn[] = t('Only the first 60 characteristics are kept.');
         if ($attrs) $d['attrs'] = $attrs;
 
         if ($errors) return ['action' => 'error', 'errors' => $errors, 'warnings' => $warn, 'd' => $d];

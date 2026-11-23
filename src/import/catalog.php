@@ -9,36 +9,36 @@ declare(strict_types=1);
  */
 return [
     'fields' => [
-        'sku' => ['label' => 'SKU / Article', 'kind' => 'text', 'unique' => true, 'rules' => [
+        'sku' => ['label' => N_('SKU / Article'), 'kind' => 'text', 'unique' => true, 'rules' => [
             '/^(артикул|артикул продавца|артикул поставщика|артикул товара|артикул товара продавца|артикул wb|арт|vendor ?code|vendorcode|supplier ?article|supplierarticle|seller ?sku|sellersku|offer ?id|offerid|article|item ?code|код товара|код поставщика|код)$/u',
             '/^(sku|ску|ид товара|id товара|product ?id|идентификатор товара|id предложения)$/u',
         ]],
-        'title' => ['label' => 'Product name', 'kind' => 'text', 'unique' => true, 'rules' => [
+        'title' => ['label' => N_('Product name'), 'kind' => 'text', 'unique' => true, 'rules' => [
             '/^(название товара|наименование товара|название|наименование|имя товара|товар|name|title|product ?name|product ?title|item ?name)$/u',
         ]],
-        'images' => ['label' => 'Images', 'kind' => 'urls', 'unique' => false, 'rules' => [
+        'images' => ['label' => N_('Images'), 'kind' => 'urls', 'unique' => false, 'rules' => [
             '/^(ссылка на главное фото|главное фото|основное фото|главное изображение|основное изображение|main ?image|main ?photo|image ?url|image|photo|picture)$/u',
             '/^(ссылки на дополнительные фото|дополнительные фото|дополнительные изображения|additional ?images?|extra ?images?|gallery)$/u',
             '/^(ссылки? на фото|ссылки? на изображени[яе]|ссылки? на картинк[иу]|фото|изображени[яе]|картинк[аи]|фотографии|медиафайлы|медиа|изображение товара|url картинки|url изображения|pictures?|images?|photos?|img|image ?urls?|picture ?urls?|фото товара|ссылки на фото товара)$/u',
         ]],
-        'price' => ['label' => 'Price', 'kind' => 'money', 'unique' => true, 'rules' => [
+        'price' => ['label' => N_('Price'), 'kind' => 'money', 'unique' => true, 'rules' => [
             '/^(цена|цена на сайте|цена товара|цена продажи|розничная цена|цена розничная|цена для покупателя|предельная цена|цена с ндс|цена продавца|price|retail ?price|selling ?price|regular ?price|current ?price|цена после скидки|стоимость)$/u',
         ]],
-        'promo' => ['label' => 'Promo Price', 'kind' => 'money', 'unique' => true, 'rules' => [
+        'promo' => ['label' => N_('Promo Price'), 'kind' => 'money', 'unique' => true, 'rules' => [
             '/^(акционная цена|цена со скидкой|цена по акции|промо цена|промо|promo|promo ?price|promotional ?price|sale ?price|discount ?price|special ?price|цена для поставщика|закупочная цена|цена закупки|оптовая цена|цена опт|цена оптовая|себестоимость|cost|cost ?price|wholesale ?price|вы получаете|you get)$/u',
         ]],
-        'stock' => ['label' => 'Stock', 'kind' => 'int', 'unique' => true, 'rules' => [
+        'stock' => ['label' => N_('Stock'), 'kind' => 'int', 'unique' => true, 'rules' => [
             '/^(остаток|остатки|остаток на складе|остаток товара|количество на складе|количество в наличии|в наличии|наличие|stock|qty|quantity|stock ?quantity|in ?stock|available)$/u',
             '/^доступно к продаже по схеме (fbs|realfbs)$/u',
             '/^(доступно к продаже|доступно|остаток fbs|остаток fbo)/u',
         ]],
-        'category' => ['label' => 'Category', 'kind' => 'text', 'unique' => true, 'rules' => [
+        'category' => ['label' => N_('Category'), 'kind' => 'text', 'unique' => true, 'rules' => [
             '/^(категория|category|категория товара|предмет|раздел)$/u',
         ]],
-        'short' => ['label' => 'Short Description', 'kind' => 'text', 'unique' => true, 'rules' => [
+        'short' => ['label' => N_('Short Description'), 'kind' => 'text', 'unique' => true, 'rules' => [
             '/^(краткое описание|короткое описание|short ?description|summary|подзаголовок|subtitle|anons|анонс)$/u',
         ]],
-        'desc' => ['label' => 'Description', 'kind' => 'text', 'unique' => true, 'rules' => [
+        'desc' => ['label' => N_('Description'), 'kind' => 'text', 'unique' => true, 'rules' => [
             '/^(описание|описание товара|подробное описание|полное описание|аннотация|description|full ?description|long ?description|annotation|о товаре)$/u',
         ]],
     ],

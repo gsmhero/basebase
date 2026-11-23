@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 require ROOT . '/src/helpers.php';
+require ROOT . '/src/i18n.php';
 require ROOT . '/src/migrate.php';
 require ROOT . '/src/mail.php';
 require ROOT . '/src/finance.php';
@@ -11,10 +12,11 @@ set_exception_handler(function (Throwable $e) {
     http_response_code(500);
     @file_put_contents(ROOT . '/storage/error.log', date('c') . ' ' . $e . "\n", FILE_APPEND);
     if (APP_DEBUG) { echo '<pre style="padding:20px;white-space:pre-wrap">' . htmlspecialchars((string)$e) . '</pre>'; return; }
-    echo '<!doctype html><meta charset="utf-8"><title>Error</title><body style="font-family:sans-serif;padding:40px"><h1>Something went wrong</h1><p>Please try again in a moment.</p>';
+    echo '<!doctype html><html lang="' . current_lang() . '"><meta charset="utf-8"><title>' . e(t('Error')) . '</title><body style="font-family:sans-serif;padding:40px"><h1>' . e(t('Something went wrong')) . '</h1><p>' . e(t('Please try again in a moment.')) . '</p>';
 });
 
 run_migrations();
+lang_switch_boot();   // ?lang=ru|en
 
 $path = trim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
 $seg = $path === '' ? [] : explode('/', $path);
@@ -36,8 +38,8 @@ elseif ($page === 'cabinet') {
 
 if (!$file || !is_file($file)) {
     http_response_code(404);
-    layout('Page not found', function () { ?>
-        <section class="wrap empty"><div class="big404">404</div><h2>Page not found</h2><p>The page you are looking for does not exist.</p><a class="btn dark" href="/">Back to home</a></section>
+    layout(t('Page not found'), function () { ?>
+        <section class="wrap empty"><div class="big404">404</div><h2><?= t('Page not found') ?></h2><p><?= t('The page you are looking for does not exist.') ?></p><a class="btn dark" href="/"><?= t('Back to home') ?></a></section>
     <?php });
     exit;
 }

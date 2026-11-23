@@ -322,3 +322,11 @@ input[type=checkbox],input[type=radio]{width:auto}
 .imp-errs.warn li{background:var(--warn-s);color:var(--warn)}
 .imp-bar{height:12px;border-radius:99px;background:var(--soft);overflow:hidden;margin:12px 0}
 .imp-bar i{display:block;height:100%;background:linear-gradient(135deg,#d9b25f,#b8893a);transition:width .3s}
+
+/* language switcher */
+.langsw{display:inline-flex;gap:2px;font:700 12px/1 var(--f,inherit);align-items:center}
+.langsw a{padding:6px 8px;border-radius:99px;color:inherit;opacity:.62;text-decoration:none}
+.langsw a:hover{opacity:1}
+.langsw a.on{opacity:1;background:rgba(127,127,127,.2)}
+.foot .copy .langsw{float:right}
+@media (max-width:900px){.top .auth .langsw{display:none}}

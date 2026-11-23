@@ -17,13 +17,6 @@ function slugify(string $s): string {
     $s = trim(preg_replace('/[^a-z0-9]+/', '-', $s), '-');
     return $s ?: 'shop';
 }
-function ago(string $ts): string {
-    $d = time() - strtotime($ts);
-    if ($d < 60) return 'just now';
-    if ($d < 3600) return intdiv($d, 60) . ' min ago';
-    if ($d < 86400) return intdiv($d, 3600) . ' h ago';
-    return date('d.m.Y', strtotime($ts));
-}
 
 /* ---------- db shortcuts ---------- */
 function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }
@@ -36,7 +29,7 @@ function in_clause(array $ids): string { return implode(',', array_fill(0, count
 function csrf(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(16)); }
 function csrf_field(): string { return '<input type="hidden" name="_t" value="' . csrf() . '">'; }
 function csrf_check(): void {
-    if (!hash_equals($_SESSION['csrf'] ?? '', (string)($_POST['_t'] ?? ''))) { http_response_code(419); exit('Session expired. Go back and reload the page.'); }
+    if (!hash_equals($_SESSION['csrf'] ?? '', (string)($_POST['_t'] ?? ''))) { http_response_code(419); exit(t('Session expired. Go back and reload the page.')); }
 }
 function flash(string $msg, string $type = 'ok'): void { $_SESSION['flash'][] = [$type, $msg]; }
 function flashes(): array { $f = $_SESSION['flash'] ?? []; unset($_SESSION['flash']); return $f; }
@@ -55,7 +48,7 @@ function me(bool $reload = false): ?array {
                 if (!$o || $o['role'] === 'customer' || $o['owner_id']) $u = null;
                 else {
                     $o['sub'] = true; $o['sub_id'] = (int)$u['id'];
-                    $o['name'] = $u['name'] ?: 'Staff';
+                    $o['name'] = $u['name'] ?: t('Staff'); $o['lang'] = $u['lang'] ?? null;
                     $o['perms'] = array_values(array_filter(explode(',', (string)$u['perms'])));
                     $o['role'] = $o['role'] === 'admin' ? 'supplier' : $o['role'];
                     $u = $o;
@@ -66,19 +59,23 @@ function me(bool $reload = false): ?array {
     }
     return $u;
 }
-const PERMS = ['products' => 'Products (add, edit, hide from stock)', 'orders' => 'Orders', 'messages' => 'Messaging', 'blog' => 'Blog posting'];
+function perm_labels(): array { return ['products' => t('Products (add, edit, hide from stock)'), 'orders' => t('Orders'), 'messages' => t('Messaging'), 'blog' => t('Blog posting')]; }
+function perm_short(string $p): string { return mb_strtolower(['products' => t('Products'), 'orders' => t('Orders'), 'messages' => t('Messaging'), 'blog' => t('Blog posting')][$p] ?? $p); }
 function has_perm(?array $u, string $p): bool { return $u && in_array($p, $u['perms'], true); }
 function deny(): never {
     http_response_code(403);
-    layout('No access', fn() => print('<section class="wrap empty"><h2>No access</h2><p>Your account does not include this section.</p><a class="btn dark" href="/cabinet">Back to cabinet</a></section>'));
+    layout(t('No access'), fn() => print('<section class="wrap empty"><h2>' . t('No access') . '</h2><p>' . t('Your account does not include this section.') . '</p><a class="btn dark" href="/cabinet">' . t('Back to cabinet') . '</a></section>'));
     exit;
 }
 function require_perm(array $u, string $p): array { if (!has_perm($u, $p)) deny(); return $u; }
 function owner_only(array $u): array { if ($u['sub']) deny(); return $u; }
-function role_label(string $r): string { return ['customer' => 'Customer', 'vendor' => 'Reseller', 'supplier' => 'Supplier', 'admin' => 'Administrator', 'agent' => 'Agent'][$r] ?? $r; }
+function role_label(string $r): string {
+    $m = ['customer' => N_('Customer'), 'vendor' => N_('Reseller'), 'supplier' => N_('Supplier'), 'admin' => N_('Administrator'), 'agent' => N_('Agent')];
+    return isset($m[$r]) ? t($m[$r]) : $r;
+}
 function require_login(): array {
     $u = me();
-    if (!$u) { flash('Please sign in first.', 'warn'); $_SESSION['next'] = $_SERVER['REQUEST_URI'] ?? '/'; redirect('/login'); }
+    if (!$u) { flash(t('Please sign in first.'), 'warn'); $_SESSION['next'] = $_SERVER['REQUEST_URI'] ?? '/'; redirect('/login'); }
     return $u;
 }
 function can_supply(?array $u): bool { return $u && in_array($u['role'], ['supplier', 'admin', 'agent'], true); }
@@ -86,7 +83,7 @@ function can_resell(?array $u): bool { return $u && in_array($u['role'], ['vendo
 function require_role(string ...$roles): array {
     $u = require_login();
     $have = $u['role'] === 'agent' ? ['agent', 'vendor', 'supplier'] : [$u['role']];   // an Agent can do everything a Reseller and a Supplier can
-    if (!array_intersect($have, $roles)) { http_response_code(403); layout('Forbidden', fn() => print('<div class="empty"><h2>No access</h2><p>Your account type cannot open this section.</p></div>')); exit; }
+    if (!array_intersect($have, $roles)) { http_response_code(403); layout(t('Forbidden'), fn() => print('<div class="empty"><h2>' . t('No access') . '</h2><p>' . t('Your account type cannot open this section.') . '</p></div>')); exit; }
     return $u;
 }
 function make_vendor(int $uid, string $name): int {
@@ -280,7 +277,14 @@ function pimg(array $p, string $cls = ''): string {
 function badge(string $status): string {
     $m = ['pending' => 'warn', 'prepare' => 'info', 'shipped' => 'info', 'on_delivery' => 'info', 'delivered' => 'ok', 'archived' => 'mute', 'returned' => 'bad',
           'paid' => 'ok', 'unpaid' => 'warn', 'refunded' => 'bad', 'active' => 'ok', 'draft' => 'mute', 'done' => 'ok', 'rejected' => 'bad'];
-    return '<span class="badge ' . ($m[$status] ?? 'mute') . '">' . e(ucfirst(str_replace('_', ' ', $status))) . '</span>';
+    return '<span class="badge ' . ($m[$status] ?? 'mute') . '">' . e(status_label($status)) . '</span>';
+}
+/** Display name of an order / item / product / payout status. */
+function status_label(string $s): string {
+    static $m = null;
+    $m ??= ['pending' => N_('Pending'), 'prepare' => N_('Prepare'), 'shipped' => N_('Shipped'), 'on_delivery' => N_('On delivery'), 'delivered' => N_('Delivered'), 'archived' => N_('Archived'), 'returned' => N_('Returned'),
+        'paid' => N_('Paid'), 'unpaid' => N_('Unpaid'), 'refunded' => N_('Refunded'), 'active' => N_('Active'), 'draft' => N_('Draft'), 'done' => N_('Done'), 'rejected' => N_('Rejected'), 'new' => N_('New'), 'hidden' => N_('Hidden'), 'published' => N_('Published'), 'suspended' => N_('Suspended')];
+    return isset($m[$s]) ? t($m[$s]) : ucfirst(str_replace('_', ' ', $s));
 }
 function product_card(array $p, int $shop = 0): string {
     $price = eff_price($p);
@@ -289,7 +293,7 @@ function product_card(array $p, int $shop = 0): string {
     $o .= '</a><div class="pcard-body"><a class="pcard-title" href="' . $href . '">' . e($p['title']) . '</a>';
     if (!empty($p['cat_name'])) $o .= '<div class="muted sm">' . e($p['cat_name']) . '</div>';
     $o .= '<div class="pcard-foot"><div class="price">' . money($price) . '</div>';
-    $o .= '<form method="post" action="/do/wish">' . csrf_field() . '<input type="hidden" name="id" value="' . $p['id'] . '"><button class="icon-btn' . (wished((int)$p['id']) ? ' on' : '') . '" title="Watch later">' . ico('clock', 18) . '</button></form></div></div></article>';
+    $o .= '<form method="post" action="/do/wish">' . csrf_field() . '<input type="hidden" name="id" value="' . $p['id'] . '"><button class="icon-btn' . (wished((int)$p['id']) ? ' on' : '') . '" title="' . e(t('Watch later')) . '">' . ico('clock', 18) . '</button></form></div></div></article>';
     return $o;
 }
 function pager(int $total, int $per, int $page, array $qs = []): string {
@@ -320,16 +324,17 @@ function layout(string $title, callable $body, array $opt = []): void {
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
     $active = fn(string $p) => ($p === '/' ? $path === '/' : str_starts_with($path, $p)) ? ' class="on"' : '';
     $cab = !empty($opt['cabinet']);
-    $desc = $opt['desc'] ?? 'Collect products, share them, earn on every sale. Multivendor marketplace with dropshipping.';
+    $desc = $opt['desc'] ?? t('Collect products, share them, earn on every sale. Multivendor marketplace with dropshipping.');
     ?>
 <!doctype html>
-<html lang="en">
+<html lang="<?= e(current_lang()) ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> · basebase</title>
 <meta name="description" content="<?= e($desc) ?>">
 <meta name="theme-color" content="#14161d">
+<?= js_i18n() ?>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
@@ -340,28 +345,29 @@ function layout(string $title, callable $body, array $opt = []): void {
   <div class="wrap top-in">
     <a class="brand" href="/" aria-label="basebase"><?= logo() ?></a>
     <nav class="nav" id="nav">
-      <a href="/"<?= $active('/') ?>>Home</a>
-      <a href="/products"<?= $active('/products') ?>>Products</a>
-      <a href="/blogs"<?= $active('/blogs') ?>>Blogs</a>
-      <a href="/faq"<?= $active('/faq') ?>>FAQ</a>
+      <a href="/"<?= $active('/') ?>><?= t('Home') ?></a>
+      <a href="/products"<?= $active('/products') ?>><?= t('Products') ?></a>
+      <a href="/blogs"<?= $active('/blogs') ?>><?= t('Blogs') ?></a>
+      <a href="/faq"<?= $active('/faq') ?>><?= t('FAQ') ?></a>
     </nav>
     <form class="search" action="/products" role="search">
-      <?= ico('search', 18) ?><input name="q" placeholder="Search products" value="<?= e($_GET['q'] ?? '') ?>" aria-label="Search">
+      <?= ico('search', 18) ?><input name="q" placeholder="<?= e(t('Search products')) ?>" value="<?= e($_GET['q'] ?? '') ?>" aria-label="<?= e(t('Search')) ?>">
     </form>
     <div class="tools">
-      <a class="tool" href="/cabinet/notifications" title="Notifications"><?= ico('bell') ?><?= $counts['n'] ? '<i>' . $counts['n'] . '</i>' : '' ?></a>
-      <a class="tool" href="/cabinet/messenger" title="Messenger"><?= ico('mail') ?><?= $counts['m'] ? '<i>' . $counts['m'] . '</i>' : '' ?></a>
-      <a class="tool" href="/cart" title="Cart"><?= ico('cart') ?><?= $counts['c'] ? '<i>' . $counts['c'] . '</i>' : '' ?></a>
-      <a class="tool" href="/watch" title="Watch later"><?= ico('clock') ?><?= $counts['w'] ? '<i>' . $counts['w'] . '</i>' : '' ?></a>
+      <a class="tool" href="/cabinet/notifications" title="<?= e(t('Notifications')) ?>"><?= ico('bell') ?><?= $counts['n'] ? '<i>' . $counts['n'] . '</i>' : '' ?></a>
+      <a class="tool" href="/cabinet/messenger" title="<?= e(t(N_('Messenger'))) ?>"><?= ico('mail') ?><?= $counts['m'] ? '<i>' . $counts['m'] . '</i>' : '' ?></a>
+      <a class="tool" href="/cart" title="<?= e(t('Cart')) ?>"><?= ico('cart') ?><?= $counts['c'] ? '<i>' . $counts['c'] . '</i>' : '' ?></a>
+      <a class="tool" href="/watch" title="<?= e(t('Watch later')) ?>"><?= ico('clock') ?><?= $counts['w'] ? '<i>' . $counts['w'] . '</i>' : '' ?></a>
     </div>
     <div class="auth">
+      <?= lang_switcher() ?>
       <?php if ($u): ?>
-        <a class="btn sm dark" href="/cabinet"><?= ico('user', 16) ?> <?= e($u['name'] ?: 'Cabinet') ?></a>
+        <a class="btn sm dark" href="/cabinet"><?= ico('user', 16) ?> <?= e($u['name'] ?: t('Cabinet')) ?></a>
       <?php else: ?>
-        <a class="link" href="/login">Login</a><a class="btn sm dark" href="/register">Register</a>
+        <a class="link" href="/login"><?= t('Login') ?></a><a class="btn sm dark" href="/register"><?= t('Register') ?></a>
       <?php endif; ?>
     </div>
-    <button class="burger" id="burger" aria-label="Menu"><?= ico('menu', 24) ?></button>
+    <button class="burger" id="burger" aria-label="<?= e(t('Menu')) ?>"><?= ico('menu', 24) ?></button>
   </div>
 </header>
 <?php if ($f = flashes()): ?><div class="wrap flashes"><?php foreach ($f as [$t, $m]): ?><div class="flash <?= e($t) ?>"><?= e($m) ?></div><?php endforeach; ?></div><?php endif; ?>
@@ -370,11 +376,11 @@ function layout(string $title, callable $body, array $opt = []): void {
 <?php if ($cab && $u): ?></div></div></main><?php else: ?></main><?php endif; ?>
 <footer class="foot">
   <div class="wrap foot-in">
-    <div><?= logo('logo sm') ?><p class="muted">Multivendor marketplace with dropshipping.<br>Collect · Share · Earn.</p></div>
-    <div><b>Marketplace</b><a href="/products">Products</a><a href="/blogs">Blogs &amp; shops</a><a href="/faq">FAQ</a></div>
-    <div><b>Account</b><a href="/cabinet">Cabinet</a><a href="/cabinet/collection">Collection</a><a href="/cart">Cart</a></div>
+    <div><?= logo('logo sm') ?><p class="muted"><?= t('Multivendor marketplace with dropshipping.<br>Collect · Share · Earn.') ?></p></div>
+    <div><b><?= t('Marketplace') ?></b><a href="/products"><?= t('Products') ?></a><a href="/blogs"><?= t('Blogs &amp; shops') ?></a><a href="/faq"><?= t('FAQ') ?></a></div>
+    <div><b><?= t('Account') ?></b><a href="/cabinet"><?= t('Cabinet') ?></a><a href="/cabinet/collection"><?= t('Collection') ?></a><a href="/cart"><?= t('Cart') ?></a></div>
   </div>
-  <div class="wrap copy">© <?= date('Y') ?> basebase.ru</div>
+  <div class="wrap copy">© <?= date('Y') ?> basebase.ru <?= lang_switcher('langsw foot-lang') ?></div>
 </footer>
 <script src="/assets/app.js?v=<?= @filemtime(ROOT . '/public/assets/app.js') ?>" defer></script>
 </body>
@@ -409,19 +415,19 @@ function cabinet_menu_items(array $u): array {
     $sub = $u['sub'];
     $shop = can_supply($u) || can_resell($u);
     $m = [];
-    if (!$sub) $m['dash'] = ['/cabinet', 'grid', 'Dashboard'];
-    if ($shop && !empty($u['slug'])) $m['shop'] = ['/shop/' . $u['slug'], 'shop', 'My shop page'];
-    if ($shop && has_perm($u, 'products') && can_supply($u)) $m['products'] = ['/cabinet/products', 'box', 'My products'];
-    if (has_perm($u, 'orders')) $m['orders'] = ['/cabinet/orders', 'truck', $shop ? 'Orders manager' : 'My orders'];
-    if ($shop && !$sub) $m['stats'] = ['/cabinet/stats', 'chart', 'Selling stats'];
-    if (has_perm($u, 'messages')) $m['messenger'] = ['/cabinet/messenger', 'msg', 'Messenger'];
-    if ($shop && !$sub) $m['profile'] = ['/cabinet/profile', 'wallet', 'Profile & wallet'];
-    if (can_resell($u) && has_perm($u, 'products')) $m['collection'] = ['/cabinet/collection', 'layers', 'Product collection'];
-    if ($shop && has_perm($u, 'blog')) $m['blog'] = ['/cabinet/blog', 'edit', 'My blog'];
-    if ($shop && !$sub) $m['team'] = ['/cabinet/team', 'users', 'Team'];
-    if (!$sub) $m['settings'] = ['/cabinet/settings', 'settings', 'Settings'];
-    if ($u['role'] === 'agent' && !$sub) $m['agent'] = ['/cabinet/agent', 'share', 'Partner site'];
-    if ($u['role'] === 'admin') { $m['users'] = ['/admin/users', 'users', 'Users manager']; $m['agents'] = ['/admin/agents', 'share', 'Agents manager']; }
+    if (!$sub) $m['dash'] = ['/cabinet', 'grid', N_('Dashboard')];
+    if ($shop && !empty($u['slug'])) $m['shop'] = ['/shop/' . $u['slug'], 'shop', N_('My shop page')];
+    if ($shop && has_perm($u, 'products') && can_supply($u)) $m['products'] = ['/cabinet/products', 'box', N_('My products')];
+    if (has_perm($u, 'orders')) $m['orders'] = ['/cabinet/orders', 'truck', $shop ? N_('Orders manager') : N_('My orders')];
+    if ($shop && !$sub) $m['stats'] = ['/cabinet/stats', 'chart', N_('Selling stats')];
+    if (has_perm($u, 'messages')) $m['messenger'] = ['/cabinet/messenger', 'msg', N_('Messenger')];
+    if ($shop && !$sub) $m['profile'] = ['/cabinet/profile', 'wallet', N_('Profile & wallet')];
+    if (can_resell($u) && has_perm($u, 'products')) $m['collection'] = ['/cabinet/collection', 'layers', N_('Product collection')];
+    if ($shop && has_perm($u, 'blog')) $m['blog'] = ['/cabinet/blog', 'edit', N_('My blog')];
+    if ($shop && !$sub) $m['team'] = ['/cabinet/team', 'users', N_('Team')];
+    if (!$sub) $m['settings'] = ['/cabinet/settings', 'settings', N_('Settings')];
+    if ($u['role'] === 'agent' && !$sub) $m['agent'] = ['/cabinet/agent', 'share', N_('Partner site')];
+    if ($u['role'] === 'admin') { $m['users'] = ['/admin/users', 'users', N_('Users manager')]; $m['agents'] = ['/admin/agents', 'share', N_('Agents manager')]; }
     return $m;
 }
 
@@ -434,11 +440,11 @@ function cabinet_open(array $u, string $path): void {
     ?>
 <main class="wrap cab">
   <aside class="side" id="side">
-    <div class="side-user"><span class="av"><?= e(mb_strtoupper(mb_substr($u['name'] ?: $u['email'], 0, 1))) ?></span><div><b><?= e($u['name'] ?: 'Member') ?></b><small><?= $sub ? 'Staff · ' . e($u['shop_name']) : e(role_label($u['role'])) ?></small></div></div>
-    <?php foreach ($items as [$href, $ic, $label]): $on = $href === '/cabinet' ? $path === '/cabinet' : (str_starts_with($path, $href) || ($href === '/cabinet/products' && str_starts_with($path, '/cabinet/import'))); ?>
+    <div class="side-user"><span class="av"><?= e(mb_strtoupper(mb_substr($u['name'] ?: $u['email'], 0, 1))) ?></span><div><b><?= e($u['name'] ?: t('Member')) ?></b><small><?= $sub ? e(t('Staff')) . ' · ' . e($u['shop_name']) : e(role_label($u['role'])) ?></small></div></div>
+    <?php foreach ($items as [$href, $ic, $label]): $label = t($label); $on = $href === '/cabinet' ? $path === '/cabinet' : (str_starts_with($path, $href) || ($href === '/cabinet/products' && str_starts_with($path, '/cabinet/import'))); ?>
       <a href="<?= e($href) ?>" class="<?= $on ? 'on' : '' ?>"><?= ico($ic, 18) ?><span><?= e($label) ?></span></a>
     <?php endforeach; ?>
-    <form method="post" action="/logout"><?= csrf_field() ?><button class="side-out"><?= ico('logout', 18) ?><span>Log out</span></button></form>
+    <form method="post" action="/logout"><?= csrf_field() ?><button class="side-out"><?= ico('logout', 18) ?><span><?= t('Log out') ?></span></button></form>
   </aside>
   <div class="cab-main"><div>
 <?php }
@@ -464,16 +470,16 @@ function place_order(int $customerId, array $lines, array $f, string $pay): int 
         $total = 0.0; $ready = [];
         foreach ($lines as $l) {
             $p = row('SELECT * FROM products WHERE id = ? FOR UPDATE', [$l['pid']]);
-            if (!$p || $p['status'] !== 'active') throw new RuntimeException('“' . $l['title'] . '” is no longer available.');
+            if (!$p || $p['status'] !== 'active') throw new RuntimeException(t('“{title}” is no longer available.', ['title' => $l['title']]));
             $variants = json_decode($p['variants'] ?? '[]', true) ?: [];
             if ($variants) {
                 $ok = false;
-                foreach ($variants as &$v) if ($v['name'] === $l['variant']) { if ((int)$v['stock'] < $l['qty']) throw new RuntimeException('Not enough stock for “' . $l['title'] . '”.'); $v['stock'] = (int)$v['stock'] - $l['qty']; $ok = true; }
+                foreach ($variants as &$v) if ($v['name'] === $l['variant']) { if ((int)$v['stock'] < $l['qty']) throw new RuntimeException(t('Not enough stock for “{title}”.', ['title' => $l['title']])); $v['stock'] = (int)$v['stock'] - $l['qty']; $ok = true; }
                 unset($v);
-                if (!$ok) throw new RuntimeException('Option no longer available for “' . $l['title'] . '”.');
+                if (!$ok) throw new RuntimeException(t('Option no longer available for “{title}”.', ['title' => $l['title']]));
                 q('UPDATE products SET variants = ?, stock = ? WHERE id = ?', [json_encode($variants, JSON_UNESCAPED_UNICODE), array_sum(array_column($variants, 'stock')), $p['id']]);
             } else {
-                if ((int)$p['stock'] < $l['qty']) throw new RuntimeException('Not enough stock for “' . $l['title'] . '”.');
+                if ((int)$p['stock'] < $l['qty']) throw new RuntimeException(t('Not enough stock for “{title}”.', ['title' => $l['title']]));
                 q('UPDATE products SET stock = stock - ? WHERE id = ?', [$l['qty'], $p['id']]);
             }
             $total += $l['unit'] * $l['qty']; $ready[] = [$l, $p];
@@ -501,6 +507,6 @@ function place_order(int $customerId, array $lines, array $f, string $pay): int 
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
     foreach ($hooks as [$hv, $hd]) emit_for_vendor($hv, 'order.created', $hd + ['customer' => ['name' => $f['name'], 'phone' => $f['phone'], 'address' => $f['address'], 'delivery' => $f['delivery'], 'notes' => $f['notes']]]);
-    foreach ($notify as $uid => $titles) notify($uid, 'New order BB-' . (1000 + $oid) . ': ' . count($titles) . ' item(s)', '/cabinet/orders/' . $oid);
+    foreach ($notify as $uid => $titles) notify($uid, tu($uid, 'New order {no}: {n} item(s)', ['no' => 'BB-' . (1000 + $oid), 'n' => count($titles)]), '/cabinet/orders/' . $oid);
     return $oid;
 }

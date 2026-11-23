@@ -22,10 +22,10 @@ if (($_POST['do'] ?? '') === 'clear') {
         if ($vids) q("DELETE FROM vendors WHERE id IN ($vin)", $vids);
         q("DELETE FROM users WHERE id IN ($in)", $demoUsers);
     }
-    flash('Demo data removed.');
+    flash(t('Demo data removed.'));
     redirect('/admin/users');
 }
-if ($demoUsers) { flash('Demo data is already loaded.', 'warn'); redirect('/admin/users'); }
+if ($demoUsers) { flash(t('Demo data is already loaded.'), 'warn'); redirect('/admin/users'); }
 
 $pass = password_hash(bin2hex(random_bytes(12)), PASSWORD_DEFAULT);
 function mkuser(string $email, string $name, string $role, string $shop, string $pass, array $extra = []): int {
@@ -109,5 +109,5 @@ for ($n = 0; $n < 26; $n++) {
         if ($reseller) q("INSERT IGNORE INTO wallet_tx (user_id, amount, type, ref, note, created_at) VALUES (?,?,?,?,?,?)", [(int)val('SELECT user_id FROM vendors WHERE id = ?', [$reseller]), $rf, 'commission', "oi$iid:r", 'Commission: ' . $p[0], $day]);
     }
 }
-flash('Demo data loaded: 3 suppliers, 3 bloggers, ' . count($cat) . ' products, orders and reviews.');
+flash(t('Demo data loaded: 3 suppliers, 3 bloggers, {n} products, orders and reviews.', ['n' => count($cat)]));
 redirect('/admin/users');

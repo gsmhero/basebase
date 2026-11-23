@@ -6,12 +6,12 @@ if ($u['role'] === 'agent') {   // an Agent sees only totals about its site: no 
     $aid = (int)($ag['id'] ?? 0);
     $prodTotal = $aid ? (int)val("SELECT COUNT(*) FROM products p JOIN vendors v ON v.id = p.vendor_id JOIN users x ON x.id = v.user_id WHERE x.agent_id = ? AND p.status <> 'archived'", [$aid]) : 0;
     $profit = (float)val("SELECT COALESCE(SUM(amount),0) FROM wallet_tx WHERE user_id = ? AND ref LIKE 'oi%:g'", [(int)$u['id']]);
-    layout('Dashboard', function () use ($prodTotal, $profit, $ag) { ?>
+    layout(t('Dashboard'), function () use ($prodTotal, $profit, $ag) { ?>
 <div class="kpis">
-  <div class="kpi"><small>Product total</small><b><?= num($prodTotal) ?></b></div>
-  <div class="kpi gold"><small>Agent's total profit</small><b><?= money($profit) ?></b></div>
+  <div class="kpi"><small><?= t('Product total') ?></small><b><?= num($prodTotal) ?></b></div>
+  <div class="kpi gold"><small><?= t('Agent\'s total profit') ?></small><b><?= money($profit) ?></b></div>
 </div>
-<section class="card"><p class="muted" style="margin:0">Totals for the users of your site<?= $ag && $ag['status'] !== 'active' ? ' (your partner site is not connected yet)' : '' ?>. Orders and products of your users are private to them. Manage your users and your connection in <a class="link" href="/cabinet/agent">Partner site</a>; your own products are in <a class="link" href="/cabinet/products">My products</a>.</p></section>
+<section class="card"><p class="muted" style="margin:0"><?= th('Totals for the users of your site{state}. Orders and products of your users are private to them. Manage your users and your connection in <a class="link" href="/cabinet/agent">Partner site</a>; your own products are in <a class="link" href="/cabinet/products">My products</a>.', ['state' => $ag && $ag['status'] !== 'active' ? ' ' . t('(your partner site is not connected yet)') : '']) ?></p></section>
 <?php }, ['cabinet' => true]);
     return;
 }
@@ -65,49 +65,49 @@ if ($vid) {
     usort($xyz, fn($a, $b) => $a['cv'] <=> $b['cv']);
 }
 
-layout('Dashboard', function () use ($u, $kp, $stats, $trends, $orders, $stock, $returns, $balance, $abc, $xyz, $month, $topN, $sf, $supply, $resell, $vid) { ?>
+layout(t('Dashboard'), function () use ($u, $kp, $stats, $trends, $orders, $stock, $returns, $balance, $abc, $xyz, $month, $topN, $sf, $supply, $resell, $vid) { ?>
 <div class="kpis">
-  <div class="kpi gold"><small>Wallet</small><b><?= money($balance) ?></b></div>
-  <div class="kpi"><small>Revenue · <?= e($month) ?></small><b><?= money($kp['rev']) ?></b></div>
-  <div class="kpi"><small>Profit · <?= e($month) ?></small><b><?= money($kp['profit']) ?></b></div>
-  <div class="kpi"><small>Items sold</small><b><?= num($kp['sold']) ?></b></div>
+  <div class="kpi gold"><small><?= t('Wallet') ?></small><b><?= money($balance) ?></b></div>
+  <div class="kpi"><small><?= e(t('Revenue · {m}', ['m' => $month])) ?></small><b><?= money($kp['rev']) ?></b></div>
+  <div class="kpi"><small><?= e(t('Profit · {m}', ['m' => $month])) ?></small><b><?= money($kp['profit']) ?></b></div>
+  <div class="kpi"><small><?= t('Items sold') ?></small><b><?= num($kp['sold']) ?></b></div>
 </div>
 
 <?php if ($vid): ?>
 <div class="dash-grid">
-  <section class="card span-12"><div class="card-h"><h3>Selling stats</h3>
+  <section class="card span-12"><div class="card-h"><h3><?= t('Selling stats') ?></h3>
     <form method="get" class="row" style="flex:none;flex-wrap:nowrap;gap:8px"><input type="month" name="m" value="<?= e($month) ?>" onchange="this.form.submit()" style="width:auto;padding:6px 10px">
-      <select name="n" onchange="this.form.submit()" style="width:auto;padding:6px 10px"><?php foreach ([5, 10, 20] as $n): ?><option value="<?= $n ?>" <?= $topN === $n ? 'selected' : '' ?>>View <?= $n ?></option><?php endforeach; ?></select></form></div>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Product</th><th>Price</th><th>Category</th><th>Owner</th><th class="num">Visits</th><th class="num">Sold</th><th class="num">Revenue</th><th class="num">Profit</th></tr></thead><tbody>
+      <select name="n" onchange="this.form.submit()" style="width:auto;padding:6px 10px"><?php foreach ([5, 10, 20] as $n): ?><option value="<?= $n ?>" <?= $topN === $n ? 'selected' : '' ?>><?= e(t('View {n}', ['n' => $n])) ?></option><?php endforeach; ?></select></form></div>
+    <div class="scroll"><table class="tbl"><thead><tr><th><?= t('Product') ?></th><th><?= t('Price') ?></th><th><?= t('Category') ?></th><th><?= t('Owner') ?></th><th class="num"><?= t('Visits') ?></th><th class="num"><?= t('Sold') ?></th><th class="num"><?= t('Revenue') ?></th><th class="num"><?= t('Profit') ?></th></tr></thead><tbody>
       <?php foreach ($stats as $s): ?><tr><td><a class="link" href="/product/<?= $s['id'] ?>"><?= e(mb_strimwidth($s['title'], 0, 34, '…')) ?></a></td><td><?= money($s['price']) ?></td><td><?= e($s['cat'] ?: '—') ?></td><td><?= e($s['owner']) ?></td><td class="num"><?= num($s['views']) ?></td><td class="num"><?= num($s['sold']) ?></td><td class="num"><?= money($s['rev']) ?></td><td class="num"><?= money($s['profit']) ?></td></tr><?php endforeach; ?>
-      <?php if (!$stats): ?><tr><td colspan="8" class="muted center">No products yet — collect some from the catalog.</td></tr><?php endif; ?>
-    </tbody></table></div><p style="margin:12px 0 0"><a class="link" href="/cabinet/stats" style="color:var(--accent-d)">Full statistics →</a></p></section>
+      <?php if (!$stats): ?><tr><td colspan="8" class="muted center"><?= t('No products yet — collect some from the catalog.') ?></td></tr><?php endif; ?>
+    </tbody></table></div><p style="margin:12px 0 0"><a class="link" href="/cabinet/stats" style="color:var(--accent-d)"><?= t('Full statistics →') ?></a></p></section>
 
-  <section class="card span-12"><div class="card-h"><h3>Selling trends</h3><span class="muted sm">Top categories</span></div>
-    <table class="tbl"><thead><tr><th>Category</th><th class="num">Sellers</th><th class="num">Visits</th></tr></thead><tbody>
+  <section class="card span-12"><div class="card-h"><h3><?= t('Selling trends') ?></h3><span class="muted sm"><?= t('Top categories') ?></span></div>
+    <table class="tbl"><thead><tr><th><?= t('Category') ?></th><th class="num"><?= t('Sellers') ?></th><th class="num"><?= t('Visits') ?></th></tr></thead><tbody>
       <?php foreach ($trends as $t): ?><tr><td><?= e($t['name']) ?></td><td class="num"><?= $t['sellers'] ?></td><td class="num"><?= num($t['visits']) ?></td></tr><?php endforeach; ?>
-      <?php if (!$trends): ?><tr><td colspan="3" class="muted center">No data yet.</td></tr><?php endif; ?></tbody></table></section>
+      <?php if (!$trends): ?><tr><td colspan="3" class="muted center"><?= t('No data yet.') ?></td></tr><?php endif; ?></tbody></table></section>
 </div>
 <?php endif; ?>
 
-<section class="card"><div class="card-h"><h3>Orders</h3>
-  <form method="get"><select name="status" onchange="this.form.submit()" style="width:auto;padding:6px 10px"><?php foreach (['active' => 'Active', 'all' => 'All', 'pending' => 'Pending', 'prepare' => 'Prepare', 'shipped' => 'Shipped', 'on_delivery' => 'On delivery', 'delivered' => 'Delivered', 'archived' => 'Archived'] as $k => $l): ?><option value="<?= $k ?>" <?= $sf === $k ? 'selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></form></div>
-  <div class="scroll"><table class="tbl"><thead><tr><th>Order ID</th><th>Date</th><th>Customer</th><th class="num">Items</th><th class="num">Total</th><th>Status</th><th>Payment</th><th>Delivery</th><th>Notes</th></tr></thead><tbody>
-    <?php foreach ($orders as $o): ?><tr><td><a class="link" href="/cabinet/orders/<?= $o['id'] ?>"><b>BB-<?= 1000 + $o['id'] ?></b></a></td><td><?= date('d.m.Y', strtotime($o['created_at'])) ?></td><td><?= e($o['name']) ?></td><td class="num"><?= $o['qty'] ?></td><td class="num"><?= money($o['total']) ?></td><td><?= badge($o['item_status']) ?></td><td><?= badge($o['payment_status']) ?></td><td><?= e($o['delivery_method']) ?></td><td class="muted"><?= e($o['notes'] ?: '— none —') ?></td></tr><?php endforeach; ?>
-    <?php if (!$orders): ?><tr><td colspan="9" class="muted center">No orders here yet.</td></tr><?php endif; ?></tbody></table></div>
-  <p style="margin:12px 0 0"><a class="link" href="/cabinet/orders" style="color:var(--accent-d)">All orders →</a></p></section>
+<section class="card"><div class="card-h"><h3><?= t('Orders') ?></h3>
+  <form method="get"><select name="status" onchange="this.form.submit()" style="width:auto;padding:6px 10px"><?php foreach (['active' => t('Active'), 'all' => t('All')] + array_map('status_label', array_combine(['pending', 'prepare', 'shipped', 'on_delivery', 'delivered', 'archived'], ['pending', 'prepare', 'shipped', 'on_delivery', 'delivered', 'archived'])) as $k => $l): ?><option value="<?= $k ?>" <?= $sf === $k ? 'selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></form></div>
+  <div class="scroll"><table class="tbl"><thead><tr><th><?= t('Order ID') ?></th><th><?= t('Date') ?></th><th><?= t('Customer') ?></th><th class="num"><?= t('Items') ?></th><th class="num"><?= t('Total') ?></th><th><?= t('Status') ?></th><th><?= t('Payment') ?></th><th><?= t('Delivery') ?></th><th><?= t('Notes') ?></th></tr></thead><tbody>
+    <?php foreach ($orders as $o): ?><tr><td><a class="link" href="/cabinet/orders/<?= $o['id'] ?>"><b>BB-<?= 1000 + $o['id'] ?></b></a></td><td><?= fdate($o['created_at']) ?></td><td><?= e($o['name']) ?></td><td class="num"><?= $o['qty'] ?></td><td class="num"><?= money($o['total']) ?></td><td><?= badge($o['item_status']) ?></td><td><?= badge($o['payment_status']) ?></td><td><?= e(t($o['delivery_method'])) ?></td><td class="muted"><?= e($o['notes'] ?: t('— none —')) ?></td></tr><?php endforeach; ?>
+    <?php if (!$orders): ?><tr><td colspan="9" class="muted center"><?= t('No orders here yet.') ?></td></tr><?php endif; ?></tbody></table></div>
+  <p style="margin:12px 0 0"><a class="link" href="/cabinet/orders" style="color:var(--accent-d)"><?= t('All orders →') ?></a></p></section>
 
 <?php if ($vid): ?>
 <div class="dash-grid">
-  <section class="card span-6"><div class="card-h"><h3>Warehouse stock</h3><span class="muted sm">Lowest first</span></div>
-    <?php if ($supply): foreach ($stock as $s): $pct = min(100, $s['stock'] / 2); ?><div style="margin-bottom:12px"><div class="row" style="flex-wrap:nowrap;justify-content:space-between"><a class="link" href="/cabinet/products/<?= $s['id'] ?>"><?= e(mb_strimwidth($s['title'], 0, 40, '…')) ?></a><b style="flex:none"><?= num($s['stock']) ?> pc</b></div><div class="bar-h"><i style="width:<?= $pct ?>%"></i></div></div><?php endforeach; if (!$stock) echo '<p class="muted">No products listed.</p>'; ?>
-    <?php else: ?><p class="muted">Warehouse is available for supplier accounts. Your suppliers hold the stock for products you collect.</p><?php endif; ?></section>
-  <section class="card span-6"><div class="card-h"><h3>Returns</h3></div>
-    <?php foreach ($returns as $r): ?><div class="row" style="flex-wrap:nowrap;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span><a class="link" href="/cabinet/orders/<?= $r['id'] ?>">BB-<?= 1000 + $r['id'] ?></a> · <?= e(mb_strimwidth($r['title'], 0, 30, '…')) ?></span><b style="flex:none">× <?= $r['qty'] ?></b></div><?php endforeach; if (!$returns) echo '<p class="muted">No returns. 🎉</p>'; ?></section>
-  <section class="card span-6"><div class="card-h"><h3>ABC analysis by SKU</h3><span class="muted sm">Revenue, 90 days</span></div>
-    <table class="tbl"><tbody><?php foreach (array_slice($abc, 0, 6) as $a): ?><tr><td><span class="abc <?= $a['cls'] ?>"><?= $a['cls'] ?></span></td><td><?= e(mb_strimwidth($a['title'], 0, 34, '…')) ?></td><td class="num"><?= number_format($a['share'], 1) ?>%</td></tr><?php endforeach; if (!$abc) echo '<tr><td class="muted">Not enough sales yet.</td></tr>'; ?></tbody></table></section>
-  <section class="card span-6"><div class="card-h"><h3>XYZ analysis by SKU</h3><span class="muted sm">Demand stability, 6 months</span></div>
-    <table class="tbl"><tbody><?php foreach (array_slice($xyz, 0, 6) as $a): ?><tr><td><span class="abc <?= $a['cls'] ?>"><?= $a['cls'] ?></span></td><td><?= e(mb_strimwidth($a['title'], 0, 34, '…')) ?></td><td class="num">CV <?= number_format($a['cv'], 2) ?></td></tr><?php endforeach; if (!$xyz) echo '<tr><td class="muted">Not enough sales yet.</td></tr>'; ?></tbody></table></section>
+  <section class="card span-6"><div class="card-h"><h3><?= t('Warehouse stock') ?></h3><span class="muted sm"><?= t('Lowest first') ?></span></div>
+    <?php if ($supply): foreach ($stock as $s): $pct = min(100, $s['stock'] / 2); ?><div style="margin-bottom:12px"><div class="row" style="flex-wrap:nowrap;justify-content:space-between"><a class="link" href="/cabinet/products/<?= $s['id'] ?>"><?= e(mb_strimwidth($s['title'], 0, 40, '…')) ?></a><b style="flex:none"><?= e(t('{n} pc', ['n' => num($s['stock'])])) ?></b></div><div class="bar-h"><i style="width:<?= $pct ?>%"></i></div></div><?php endforeach; if (!$stock) echo '<p class="muted">' . t('No products listed.') . '</p>'; ?>
+    <?php else: ?><p class="muted"><?= t('Warehouse is available for supplier accounts. Your suppliers hold the stock for products you collect.') ?></p><?php endif; ?></section>
+  <section class="card span-6"><div class="card-h"><h3><?= t('Returns') ?></h3></div>
+    <?php foreach ($returns as $r): ?><div class="row" style="flex-wrap:nowrap;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span><a class="link" href="/cabinet/orders/<?= $r['id'] ?>">BB-<?= 1000 + $r['id'] ?></a> · <?= e(mb_strimwidth($r['title'], 0, 30, '…')) ?></span><b style="flex:none">× <?= $r['qty'] ?></b></div><?php endforeach; if (!$returns) echo '<p class="muted">' . t('No returns. 🎉') . '</p>'; ?></section>
+  <section class="card span-6"><div class="card-h"><h3><?= t('ABC analysis by SKU') ?></h3><span class="muted sm"><?= t('Revenue, 90 days') ?></span></div>
+    <table class="tbl"><tbody><?php foreach (array_slice($abc, 0, 6) as $a): ?><tr><td><span class="abc <?= $a['cls'] ?>"><?= $a['cls'] ?></span></td><td><?= e(mb_strimwidth($a['title'], 0, 34, '…')) ?></td><td class="num"><?= number_format($a['share'], 1) ?>%</td></tr><?php endforeach; if (!$abc) echo '<tr><td class="muted">' . t('Not enough sales yet.') . '</td></tr>'; ?></tbody></table></section>
+  <section class="card span-6"><div class="card-h"><h3><?= t('XYZ analysis by SKU') ?></h3><span class="muted sm"><?= t('Demand stability, 6 months') ?></span></div>
+    <table class="tbl"><tbody><?php foreach (array_slice($xyz, 0, 6) as $a): ?><tr><td><span class="abc <?= $a['cls'] ?>"><?= $a['cls'] ?></span></td><td><?= e(mb_strimwidth($a['title'], 0, 34, '…')) ?></td><td class="num">CV <?= number_format($a['cv'], 2) ?></td></tr><?php endforeach; if (!$xyz) echo '<tr><td class="muted">' . t('Not enough sales yet.') . '</td></tr>'; ?></tbody></table></section>
 </div>
 <?php endif; ?>
 <?php }, ['cabinet' => true]);

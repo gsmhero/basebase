@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+/* The importer is a standalone library: outside Basebase (tests, Sysfera) these fall back to the English text. Inside Basebase src/i18n.php defines the real ones. */
+if (!function_exists('t')) { function t(string $key, array $p = []): string { $m = []; foreach ($p as $k => $v) $m['{' . $k . '}'] = (string)$v; return strtr($key, $m); } }
+if (!function_exists('N_')) { function N_(string $s): string { return $s; } }
+
 /**
  * Dependency-free spreadsheet reader: .xlsx (zip + XML, needs only zlib) and .csv/.txt.
  * No namespaces, no mbstring/zip/iconv requirement, so the very same file runs in Basebase and in Sysfera.
@@ -17,13 +21,13 @@ final class SheetReader {
     public const MAX_COLS  = 200;
 
     public static function read(string $path, string $origName = '', int $maxRows = self::MAX_ROWS): array {
-        if (!is_file($path)) throw new RuntimeException('File not found.');
-        if (filesize($path) > self::MAX_BYTES) throw new RuntimeException('File is too large (max ' . (self::MAX_BYTES >> 20) . ' MB).');
+        if (!is_file($path)) throw new RuntimeException(t('File not found.'));
+        if (filesize($path) > self::MAX_BYTES) throw new RuntimeException(t('File is too large (max {mb} MB).', ['mb' => self::MAX_BYTES >> 20]));
         $head = (string)file_get_contents($path, false, null, 0, 4);
         $ext = strtolower(pathinfo($origName !== '' ? $origName : $path, PATHINFO_EXTENSION));
         if (str_starts_with($head, "PK\x03\x04")) return self::readXlsx($path, $maxRows);
-        if (str_starts_with($head, "\xD0\xCF\x11\xE0")) throw new RuntimeException('Old .xls files are not supported - save the file as .xlsx or .csv.');
-        if ($ext === 'xlsx' || $ext === 'xlsm') throw new RuntimeException('This is not a valid .xlsx file.');
+        if (str_starts_with($head, "\xD0\xCF\x11\xE0")) throw new RuntimeException(t('Old .xls files are not supported - save the file as .xlsx or .csv.'));
+        if ($ext === 'xlsx' || $ext === 'xlsm') throw new RuntimeException(t('This is not a valid .xlsx file.'));
         return [['name' => 'CSV', 'rows' => self::readCsv((string)file_get_contents($path), $maxRows), 'hidden' => false]];
     }
 
@@ -103,7 +107,7 @@ final class SheetReader {
 
     private static function readXlsx(string $path, int $maxRows): array {
         $zip = self::unzip($path);
-        if (!isset($zip['xl/workbook.xml'])) throw new RuntimeException('This is not a valid .xlsx file.');
+        if (!isset($zip['xl/workbook.xml'])) throw new RuntimeException(t('This is not a valid .xlsx file.'));
         $strings = isset($zip['xl/sharedStrings.xml']) ? self::sharedStrings($zip['xl/sharedStrings.xml']) : [];
         $rels = [];
         if (isset($zip['xl/_rels/workbook.xml.rels'])) {
@@ -123,7 +127,7 @@ final class SheetReader {
             $hidden = in_array((string)$s['state'], ['hidden', 'veryHidden'], true);
             $sheets[] = ['name' => (string)$s['name'], 'rows' => self::sheetRows($zip[$file], $strings, $maxRows), 'hidden' => $hidden];
         }
-        if (!$sheets) throw new RuntimeException('The workbook has no readable sheets.');
+        if (!$sheets) throw new RuntimeException(t('The workbook has no readable sheets.'));
         return $sheets;
     }
 
@@ -131,7 +135,7 @@ final class SheetReader {
         $prev = libxml_use_internal_errors(true);
         $x = simplexml_load_string($s, 'SimpleXMLElement', LIBXML_NONET | LIBXML_COMPACT | LIBXML_PARSEHUGE);
         libxml_use_internal_errors($prev);
-        if (!$x) throw new RuntimeException('The file is damaged (bad XML).');
+        if (!$x) throw new RuntimeException(t('The file is damaged (bad XML).'));
         return $x;
     }
 
@@ -238,13 +242,13 @@ final class SheetReader {
     /** @return array<string,string> name => decompressed contents, only the xl/ parts that matter. */
     private static function unzip(string $path): array {
         $fp = fopen($path, 'rb');
-        if (!$fp) throw new RuntimeException('Cannot open the file.');
+        if (!$fp) throw new RuntimeException(t('Cannot open the file.'));
         $size = (int)filesize($path);
         $tail = min($size, 65557);
         fseek($fp, $size - $tail);
         $buf = (string)fread($fp, $tail);
         $p = strrpos($buf, "PK\x05\x06");
-        if ($p === false) { fclose($fp); throw new RuntimeException('This is not a valid .xlsx file.'); }
+        if ($p === false) { fclose($fp); throw new RuntimeException(t('This is not a valid .xlsx file.')); }
         $eocd = unpack('vdisk/vcdisk/ventries/vtotal/Vcdsize/Vcdoff', substr($buf, $p + 4, 16));
         fseek($fp, $eocd['cdoff']);
         $cd = (string)fread($fp, max(1, $eocd['cdsize']));
@@ -256,7 +260,7 @@ final class SheetReader {
             $name = substr($cd, $pos + 46, $h['nlen']);
             $pos += 46 + $h['nlen'] + $h['xlen'] + $h['clen'];
             if (!preg_match('~^xl/(workbook\.xml|_rels/workbook\.xml\.rels|sharedStrings\.xml|worksheets/[^/]+\.xml)$~', $name)) continue;
-            if ($h['usize'] > self::MAX_XML) { fclose($fp); throw new RuntimeException('The spreadsheet is too large to import.'); }
+            if ($h['usize'] > self::MAX_XML) { fclose($fp); throw new RuntimeException(t('The spreadsheet is too large to import.')); }
             fseek($fp, $off);
             $lh = (string)fread($fp, 30);
             if (strlen($lh) < 30 || substr($lh, 0, 4) !== "PK\x03\x04") continue;
@@ -266,7 +270,7 @@ final class SheetReader {
             if ($h['method'] === 8) $data = (string)@gzinflate($data, self::MAX_XML);
             elseif ($h['method'] !== 0) continue;
             $total += strlen($data);
-            if ($total > self::MAX_XML * 2) { fclose($fp); throw new RuntimeException('The spreadsheet is too large to import.'); }
+            if ($total > self::MAX_XML * 2) { fclose($fp); throw new RuntimeException(t('The spreadsheet is too large to import.')); }
             $out[$name] = $data;
         }
         fclose($fp);

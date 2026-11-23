@@ -1,5 +1,7 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  // translations come from the server (window.BB_I18N); the English text is the key and the fallback
+  const T = (k, p) => { let s = (window.BB_I18N && window.BB_I18N.s && window.BB_I18N.s[k]) || k; for (const x in (p || {})) s = s.split('{' + x + '}').join(p[x]); return s; };
 
   // mobile nav
   $('#burger')?.addEventListener('click', () => $('#nav').classList.toggle('open'));
@@ -28,7 +30,7 @@
     (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).catch(() => {
       const t = document.createElement('textarea'); t.value = v; document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
     });
-    const old = b.innerHTML; b.textContent = 'Copied ✓'; setTimeout(() => b.innerHTML = old, 1400);
+    const old = b.innerHTML; b.textContent = T('Copied ✓'); setTimeout(() => b.innerHTML = old, 1400);
   });
 
   // repeaters
@@ -70,9 +72,9 @@
     const f = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
     const calc = () => {
       const a = +pr.value || 0, b = +pm.value || 0;
-      if (!a || !b || b >= a) { out.textContent = a ? 'Without a promo price the whole price goes to you.' : ''; return; }
+      if (!a || !b || b >= a) { out.textContent = a ? T('Without a promo price the whole price goes to you.') : ''; return; }
       const m = a - b, fee = m * pct / 100;
-      out.textContent = 'Direct sale: you receive ' + f(a - fee) + ' · platform ' + f(fee) + '. Via a blogger: you receive ' + f(b) + ' · blogger ' + f(m - fee) + ' · platform ' + f(fee) + '.';
+      out.textContent = T('Direct sale: you receive {you} · platform {fee}. Via a blogger: you receive {promo} · blogger {blogger} · platform {fee}.', { you: f(a - fee), fee: f(fee), promo: f(b), blogger: f(m - fee) });
     };
     pr.addEventListener('input', calc); pm.addEventListener('input', calc); calc();
   }
@@ -93,7 +95,7 @@
     try {
       const r = await fetch(f.action, { method: 'POST', body: new FormData(f), headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' });
       if (r.status === 401) { location.href = '/login'; return; }
-      if (!r.ok) { toast('Something went wrong. Please try again.', 'bad'); return; }
+      if (!r.ok) { toast(T('Something went wrong. Please try again.'), 'bad'); return; }
       const j = await r.json();
       (j.msgs || []).forEach(([type, msg]) => toast(msg, type));
       const on = j.state && j.state.on;
