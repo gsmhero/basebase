@@ -565,7 +565,7 @@ return [
     'JPG, PNG, WebP or GIF, up to 5 MB each.' => 'JPG, PNG, WebP или GIF, до 5 МБ каждое.',
     'Save product' => 'Сохранить товар',
     'Publish product' => 'Опубликовать товар',
-    'Public profile saved.' => 'Публичный профиль сохранён.',
+    'Public profile saved.' => 'Публичный профиль сохранён.', 'Avatar' => 'Аватар', 'Remove the avatar' => 'Удалить аватар', 'JPG, PNG, WebP or GIF up to 5 MB. Shown as a circle.' => 'JPG, PNG, WebP или GIF до 5 МБ. Показывается кругом.', 'The avatar must be a JPG, PNG, WebP or GIF image up to 5 MB.' => 'Аватар должен быть изображением JPG, PNG, WebP или GIF до 5 МБ.',
     'Saved. {n} required field is still empty — it is needed before you can withdraw money.' => ['Сохранено. {n} обязательное поле всё ещё не заполнено — оно нужно для вывода денег.', 'Сохранено. {n} обязательных поля всё ещё не заполнены — они нужны для вывода денег.', 'Сохранено. {n} обязательных полей всё ещё не заполнены — они нужны для вывода денег.'],
     'Personal data saved. You can now withdraw money.' => 'Личные данные сохранены. Теперь вы можете выводить деньги.',
     'Profile &amp; wallet' => 'Профиль и кошелёк',

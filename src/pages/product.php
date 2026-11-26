@@ -1,6 +1,6 @@
 <?php
 $id = (int)($seg[1] ?? 0);
-$p = row('SELECT p.*, v.shop_name, v.slug, v.bio, v.blogging_type, v.user_id AS owner_uid FROM products p JOIN vendors v ON v.id = p.vendor_id WHERE p.id = ?', [$id]);
+$p = row('SELECT p.*, v.shop_name, v.avatar, v.slug, v.bio, v.blogging_type, v.user_id AS owner_uid FROM products p JOIN vendors v ON v.id = p.vendor_id WHERE p.id = ?', [$id]);
 $u = me();
 $isOwner = $u && $p && ((int)$p['owner_uid'] === (int)$u['id'] || $u['role'] === 'admin');
 if (!$p || ($p['status'] !== 'active' && !$isOwner)) {
@@ -16,7 +16,7 @@ $gallery = json_decode($p['gallery'] ?? '[]', true) ?: [];
 $attrs = json_decode($p['attrs'] ?? '[]', true) ?: [];
 $stock = $variants ? array_sum(array_column($variants, 'stock')) : (int)$p['stock'];
 $promo = false; // promo price is the supplier price and is never shown to customers
-$ref = $shop ? row("SELECT shop_name, slug, user_id FROM vendors WHERE id = ? AND id <> ?", [$shop, $p["vendor_id"]]) : null;
+$ref = $shop ? row("SELECT shop_name, avatar, slug, user_id FROM vendors WHERE id = ? AND id <> ?", [$shop, $p["vendor_id"]]) : null;
 $path = category_path($p['category_id'] ? (int)$p['category_id'] : null);
 [$rn, $ravg] = rating_of($id);
 $revs = rows('SELECT r.*, u.name FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.product_id = ? ORDER BY r.id DESC LIMIT 30', [$id]);
@@ -71,13 +71,13 @@ layout($p['title'], function () use ($p, $variants, $gallery, $groups, $stock, $
 
       <?php if ($ref): /* opened from a blog, shop or shared link: show the blogger, hide the product author */ ?>
       <div class="owner" style="margin-bottom:18px">
-        <span class="av"><?= e(mb_strtoupper(mb_substr($ref['shop_name'], 0, 1))) ?></span>
+        <?= av_html($ref['shop_name'], $ref['avatar'] ?? '') ?>
         <div style="flex:1;min-width:0"><div class="muted sm"><?= t('Recommended by') ?></div><a class="link" href="/shop/<?= e($ref['slug']) ?>"><b><?= e($ref['shop_name']) ?></b></a></div>
         <a class="btn sm" href="/shop/<?= e($ref['slug']) ?>" style="flex:none"><?= t('Visit shop') ?></a>
       </div>
       <?php else: ?>
       <div class="owner" style="margin-bottom:18px">
-        <span class="av"><?= e(mb_strtoupper(mb_substr($p['shop_name'], 0, 1))) ?></span>
+        <?= av_html($p['shop_name'], $p['avatar'] ?? '') ?>
         <div style="flex:1;min-width:0"><div class="muted sm"><?= t('Product author') ?></div><a class="link" href="/shop/<?= e($p['slug']) ?>"><b><?= e($p['shop_name']) ?></b></a>
           <?php if ($p['blogging_type']): ?><span class="muted sm"> · <?= e($p['blogging_type']) ?></span><?php endif; ?></div>
         <a class="btn sm" href="/shop/<?= e($p['slug']) ?>" style="flex:none"><?= t('Visit shop') ?></a>

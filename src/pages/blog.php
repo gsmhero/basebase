@@ -1,6 +1,6 @@
 <?php
 $id = (int)($seg[1] ?? 0);
-$post = row('SELECT po.*, v.shop_name, v.slug, v.blogging_type, v.user_id AS owner_uid FROM posts po JOIN vendors v ON v.id = po.vendor_id WHERE po.id = ?', [$id]);
+$post = row('SELECT po.*, v.shop_name, v.avatar, v.slug, v.blogging_type, v.user_id AS owner_uid FROM posts po JOIN vendors v ON v.id = po.vendor_id WHERE po.id = ?', [$id]);
 $u = me();
 $isOwner = $u && $post && ((int)$post['owner_uid'] === (int)$u['id'] || $u['role'] === 'admin');
 if (!$post || ($post['status'] !== 'published' && !$isOwner)) {
@@ -31,7 +31,7 @@ layout($post['title'], function () use ($post, $blocks, $more, $isOwner, $vid, $
   <article class="article" style="margin-top:28px">
     <div class="crumbs"><a href="/blogs"><?= t('Blogs') ?></a> / <a href="/shop/<?= e($post['slug']) ?>"><?= e($post['shop_name']) ?></a></div>
     <div class="row" style="align-items:flex-start;flex-wrap:nowrap"><h1><?= e($post['title']) ?></h1><?php if ($isOwner): ?><a class="btn sm" style="flex:none" href="/cabinet/blog/<?= $id ?>"><?= ico('edit', 15) ?> <?= t('Edit') ?></a><?php endif; ?></div>
-    <div class="owner" style="margin-bottom:6px"><span class="av"><?= e(mb_strtoupper(mb_substr($post['shop_name'], 0, 1))) ?></span><div style="flex:1;min-width:0"><div class="muted sm"><?= t('Author') ?></div><a class="link" href="/shop/<?= e($post['slug']) ?>"><b><?= e($post['shop_name']) ?></b></a><span class="muted sm"> · <?= fdate($post['created_at']) ?></span></div><a class="btn sm" style="flex:none" href="/shop/<?= e($post['slug']) ?>"><?= t('Visit shop') ?></a></div>
+    <div class="owner" style="margin-bottom:6px"><?= av_html($post['shop_name'], $post['avatar'] ?? '') ?><div style="flex:1;min-width:0"><div class="muted sm"><?= t('Author') ?></div><a class="link" href="/shop/<?= e($post['slug']) ?>"><b><?= e($post['shop_name']) ?></b></a><span class="muted sm"> · <?= fdate($post['created_at']) ?></span></div><a class="btn sm" style="flex:none" href="/shop/<?= e($post['slug']) ?>"><?= t('Visit shop') ?></a></div>
     <?php if ($post['status'] !== 'published'): ?><p><?= badge('draft') ?> <span class="muted sm"><?= t('Visible only to you') ?></span></p><?php endif; ?>
     <?php if ($post['cover']): ?><div class="article-cover"><img src="<?= e($post['cover']) ?>" alt=""></div><?php endif; ?>
     <div class="lead" style="margin-top:20px"><?= nl2br(e($post['body'])) ?></div>

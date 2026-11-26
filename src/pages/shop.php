@@ -21,7 +21,7 @@ $followers = 0; foreach ($soc as $s) $followers += (int)($s['followers'] ?? 0);
 layout($v['shop_name'], function () use ($v, $posts, $postCount, $items, $total, $groups, $sets, $soc, $followers, $mine, $group, $pg, $per) { ?>
 <div class="wrap">
   <section class="shop-hero">
-    <span class="av lg"><?= e(mb_strtoupper(mb_substr($v['shop_name'], 0, 1))) ?></span>
+    <?= av_html($v['shop_name'], $v['avatar'] ?? '', 'av lg') ?>
     <div style="position:relative;z-index:1">
       <h1><?= e($v['shop_name']) ?></h1>
       <div class="chips"><?php if ($v['blogging_type']): ?><span class="chip"><?= e($v['blogging_type']) ?></span><?php endif; ?>

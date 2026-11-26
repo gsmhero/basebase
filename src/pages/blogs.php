@@ -6,7 +6,7 @@ $posts = $authors = []; $total = 0;
 if ($view === 'posts') {
     $aw = $author ? ' AND vendor_id = ' . (int)$author['id'] : '';
     $total = (int)val("SELECT COUNT(*) FROM posts WHERE status = 'published'$aw");
-    $posts = rows("SELECT po.*, v.shop_name, v.slug, (SELECT COUNT(*) FROM post_items WHERE post_id = po.id) n FROM posts po JOIN vendors v ON v.id = po.vendor_id WHERE po.status = 'published'" . ($author ? ' AND po.vendor_id = ' . (int)$author['id'] : '') . " ORDER BY po.id DESC LIMIT $per OFFSET " . (($pg - 1) * $per));
+    $posts = rows("SELECT po.*, v.shop_name, v.avatar, v.slug, (SELECT COUNT(*) FROM post_items WHERE post_id = po.id) n FROM posts po JOIN vendors v ON v.id = po.vendor_id WHERE po.status = 'published'" . ($author ? ' AND po.vendor_id = ' . (int)$author['id'] : '') . " ORDER BY po.id DESC LIMIT $per OFFSET " . (($pg - 1) * $per));
 } else {
     $authors = rows("SELECT v.*, u.name, u.role, (SELECT COUNT(*) FROM collection_items ci WHERE ci.vendor_id = v.id) n, (SELECT COUNT(*) FROM products p WHERE p.vendor_id = v.id AND p.status='active') own, (SELECT COUNT(*) FROM posts po WHERE po.vendor_id = v.id AND po.status='published') pc FROM vendors v JOIN users u ON u.id = v.user_id WHERE v.status = 'active' AND u.role <> 'customer' ORDER BY pc DESC, n DESC, own DESC, v.id DESC LIMIT 60");
 }
@@ -23,14 +23,14 @@ layout($author ? t('Blog · {name}', ['name' => $author['shop_name']]) : t('Blog
     <?php if ($posts): ?><div class="posts"><?php foreach ($posts as $po): ?>
       <a class="post-card" href="/blog/<?= $po['id'] ?>"><div class="post-cover"><?= $po['cover'] ? '<img src="' . e($po['cover']) . '" alt="" loading="lazy">' : pimg(['id' => $po['id'] + 3, 'title' => $po['title']]) ?></div>
         <div class="post-body"><h3><?= e($po['title']) ?></h3><p><?= e(mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string)$po['body'])), 0, 120, '…')) ?></p>
-          <div class="post-meta"><span class="av"><?= e(mb_strtoupper(mb_substr($po['shop_name'], 0, 1))) ?></span><span><?= e($po['shop_name']) ?> · <?= fdate($po['created_at']) ?></span><span style="margin-left:auto"><?= ico('box', 14) ?> <?= $po['n'] ?></span></div></div></a>
+          <div class="post-meta"><?= av_html($po['shop_name'], $po['avatar'] ?? '') ?><span><?= e($po['shop_name']) ?> · <?= fdate($po['created_at']) ?></span><span style="margin-left:auto"><?= ico('box', 14) ?> <?= $po['n'] ?></span></div></div></a>
     <?php endforeach; ?></div><?= pager($total, $per, $pg) ?>
     <?php else: ?><div class="card empty"><h2><?= t('No posts yet') ?></h2><p><?= t('Be the first to write one.') ?></p><?php if ($u && $u['role'] !== 'customer'): ?><a class="btn gold" href="/cabinet/blog/new"><?= t('Write a post') ?></a><?php else: ?><a class="btn dark" href="/register"><?= t('Create an account') ?></a><?php endif; ?></div><?php endif; ?>
   <?php else: ?>
     <?php if ($authors): ?><div class="bloggers"><?php foreach ($authors as $s):
       $soc = json_decode($s['socials'] ?? '{}', true) ?: []; $f = 0; foreach ($soc as $x) $f += (int)($x['followers'] ?? 0); ?>
       <a class="blogger" href="/shop/<?= e($s['slug']) ?>">
-        <div class="row" style="flex-wrap:nowrap;align-items:center"><span class="av"><?= e(mb_strtoupper(mb_substr($s['shop_name'], 0, 1))) ?></span><div><b><?= e($s['shop_name']) ?></b><div class="muted sm"><?= e($s['blogging_type'] ?: ($s['role'] === 'supplier' ? t('Supplier') : t('Reseller'))) ?></div></div></div>
+        <div class="row" style="flex-wrap:nowrap;align-items:center;gap:12px"><?= av_html($s['shop_name'], $s['avatar'] ?? '') ?><div><b><?= e($s['shop_name']) ?></b><div class="muted sm"><?= e($s['blogging_type'] ?: ($s['role'] === 'supplier' ? t('Supplier') : t('Reseller'))) ?></div></div></div>
         <p class="muted sm" style="margin:0;min-height:2.8em"><?= e(mb_strimwidth((string)$s['bio'], 0, 110, '…')) ?></p>
         <div class="chips" style="margin:0"><span class="chip d"><?= tn('{n} product', '{n} products', (int)($s['n'] + $s['own'])) ?></span><?php if ($s['pc']): ?><span class="chip d"><?= tn('{n} post', '{n} posts', (int)$s['pc']) ?></span><?php endif; ?><?php if ($f): ?><span class="chip d"><?= tn('{n} follower', '{n} followers', (int)$f) ?></span><?php endif; ?></div>
       </a><?php endforeach; ?></div>

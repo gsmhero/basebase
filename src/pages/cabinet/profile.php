@@ -25,6 +25,8 @@ if (is_post()) {
         }
         if (!empty($_POST['new_net'])) $s[mb_substr(trim((string)$_POST['new_net']), 0, 40)] = ['url' => '', 'followers' => 0];
         $avatar = $v['avatar'];
+        if (!empty($_POST['avatar_remove'])) $avatar = null;
+        if (!empty($_FILES['avatar']['name'])) { $new = save_upload($_FILES['avatar']); if ($new) $avatar = $new; else flash(t('The avatar must be a JPG, PNG, WebP or GIF image up to 5 MB.'), 'warn'); }
         q('UPDATE vendors SET blogging_type = ?, bio = ?, socials = ?, shop_name = ?, avatar = ? WHERE id = ?', [mb_substr(trim((string)($_POST['blogging_type'] ?? '')), 0, 190), mb_substr(trim((string)($_POST['bio'] ?? '')), 0, 2000), json_encode($s, JSON_UNESCAPED_UNICODE), trim((string)($_POST['shop_name'] ?? '')) ?: $v['shop_name'], $avatar, $vid]);
         flash(t('Public profile saved.'));
     } elseif ($do === 'personal') {
@@ -66,7 +68,8 @@ layout(t('Profile & wallet'), function () use ($v, $bal, $tx, $nets, $total, $ty
       <p class="muted sm" style="margin:8px 0 0"><?= t('Sent to your bank account automatically. Test mode: amounts ending in .98 simulate a bank error, .99 an unknown error (goes to admin review).') ?></p>
       <?php if ($tx): ?><div style="margin-top:16px"><?php foreach ($tx as $t): ?><div class="row" style="flex-wrap:nowrap;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="sm"><?= e((string)$t['note']) ?> <?= $t['status'] !== 'done' ? badge($t['status']) : '' ?></span><b class="sm" style="flex:none;color:var(--<?= $t['amount'] >= 0 ? 'ok' : 'bad' ?>)"><?= ($t['amount'] >= 0 ? '+' : '') . money($t['amount']) ?></b></div><?php endforeach; ?></div><?php endif; ?></section>
 
-    <form class="card" method="post"><?= csrf_field() ?><input type="hidden" name="do" value="profile"><div class="card-h"><h3><?= t('Public profile') ?></h3><button class="btn sm dark"><?= t('Save') ?></button></div>
+    <form class="card" method="post" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="do" value="profile"><div class="card-h"><h3><?= t('Public profile') ?></h3><button class="btn sm dark"><?= t('Save') ?></button></div>
+      <div class="row" style="flex-wrap:nowrap;align-items:center;gap:16px;margin-bottom:14px"><?= av_html($v['shop_name'], $v['avatar'] ?? '', 'av lg') ?><div style="min-width:0"><label class="fld" style="margin:0"><span><?= t('Avatar') ?></span><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif"></label><?php if (!empty($v['avatar'])): ?><label class="chk"><input type="checkbox" name="avatar_remove" value="1"> <?= t('Remove the avatar') ?></label><?php endif; ?><p class="muted sm" style="margin:4px 0 0"><?= t('JPG, PNG, WebP or GIF up to 5 MB. Shown as a circle.') ?></p></div></div>
       <?= field(t('Shop / blog name'), 'shop_name', $v['shop_name']) ?>
       <?= field(t('Blogging type'), 'blogging_type', $v['blogging_type'] ?? '', 'text', 'placeholder="' . e(t('Beauty, tech, lifestyle…')) . '"') ?>
       <label class="fld"><span><?= t('About') ?></span><textarea name="bio" rows="3"><?= e($v['bio'] ?? '') ?></textarea></label>

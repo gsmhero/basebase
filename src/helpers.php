@@ -173,6 +173,12 @@ function save_upload(array $f): ?string {
     $name = bin2hex(random_bytes(8)) . '.' . $ext;
     return move_uploaded_file($f['tmp_name'], "$dir/$name") ? "/uploads/$name" : null;
 }
+/** Round avatar: the uploaded picture, or the first letter of the name on a gold disc. $cls may add "lg". */
+function av_html(string $name, ?string $img = '', string $cls = 'av'): string {
+    $img = (string)$img;
+    if ($img !== '' && str_starts_with($img, '/uploads/')) return '<span class="' . e($cls) . ' has-img"><img src="' . e($img) . '" alt="" loading="lazy"></span>';
+    return '<span class="' . e($cls) . '">' . e(mb_strtoupper(mb_substr($name, 0, 1))) . '</span>';
+}
 /** Downloads a remote image (https only, no private addresses, ≤5 MB) into /uploads. */
 function api_fetch_image(string $url): ?string {
     $bytes = null;

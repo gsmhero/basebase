@@ -330,3 +330,5 @@ input[type=checkbox],input[type=radio]{width:auto}
 .langsw a.on{opacity:1;background:rgba(127,127,127,.2)}
 .foot .copy .langsw{float:right}
 @media (max-width:900px){.top .auth .langsw{display:none}}
+
+.row>.av{flex:none;min-width:0}.av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}.blogger b{overflow-wrap:anywhere}.blogger .row>div{min-width:0}

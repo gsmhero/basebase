@@ -50,7 +50,7 @@ layout(t('Multivendor marketplace'), function () use ($stats, $cats, $new, $shop
   <section class="sec">
     <div class="sec-h"><div><span class="eyebrow"><?= t('Community') ?></span><h2><?= t('Popular shops &amp; bloggers') ?></h2></div><a class="btn sm" href="/blogs"><?= t('All blogs') ?></a></div>
     <div class="bloggers"><?php foreach ($shops as $s): ?>
-      <a class="blogger" href="/shop/<?= e($s['slug']) ?>"><span class="av"><?= e(mb_strtoupper(mb_substr($s['shop_name'], 0, 1))) ?></span><div><b><?= e($s['shop_name']) ?></b><div class="muted sm"><?= e($s['blogging_type'] ?: t('Reseller')) ?> · <?= tn('{n} product', '{n} products', (int)$s['n']) ?></div></div></a>
+      <a class="blogger" href="/shop/<?= e($s['slug']) ?>"><?= av_html($s['shop_name'], $s['avatar'] ?? '') ?><div><b><?= e($s['shop_name']) ?></b><div class="muted sm"><?= e($s['blogging_type'] ?: t('Reseller')) ?> · <?= tn('{n} product', '{n} products', (int)$s['n']) ?></div></div></a>
     <?php endforeach; ?></div>
   </section>
   <?php endif; ?>
