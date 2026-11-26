@@ -179,6 +179,11 @@ function av_html(string $name, ?string $img = '', string $cls = 'av'): string {
     if ($img !== '' && str_starts_with($img, '/uploads/')) return '<span class="' . e($cls) . ' has-img"><img src="' . e($img) . '" alt="" loading="lazy"></span>';
     return '<span class="' . e($cls) . '">' . e(mb_strtoupper(mb_substr($name, 0, 1))) . '</span>';
 }
+/** Code to paste into any blog/site: an iframe that shows the products and lets guests buy without leaving. $src is the full /embed/... address. */
+function embed_code(string $src): string {
+    $host = (string)preg_replace('~/embed/.*$~', '', $src);
+    return '<iframe src="' . $src . '" width="100%" height="260" style="border:0;max-width:720px" loading="lazy" title="basebase.ru"></iframe><script async src="' . $host . '/assets/embed.js"></script>';
+}
 /** Downloads a remote image (https only, no private addresses, ≤5 MB) into /uploads. */
 function api_fetch_image(string $url): ?string {
     $bytes = null;
@@ -422,7 +427,7 @@ function cabinet_menu_items(array $u): array {
     $shop = can_supply($u) || can_resell($u);
     $m = [];
     if (!$sub) $m['dash'] = ['/cabinet', 'grid', N_('Dashboard')];
-    if ($shop && !empty($u['slug'])) $m['shop'] = ['/shop/' . $u['slug'], 'shop', N_('My shop page')];
+    if ($shop && !empty($u['slug'])) $m['shop'] = ['/cabinet/shop', 'shop', N_('My shop page')];
     if ($shop && has_perm($u, 'products') && can_supply($u)) $m['products'] = ['/cabinet/products', 'box', N_('My products')];
     if (has_perm($u, 'orders')) $m['orders'] = ['/cabinet/orders', 'truck', $shop ? N_('Orders manager') : N_('My orders')];
     if ($shop && !$sub) $m['stats'] = ['/cabinet/stats', 'chart', N_('Selling stats')];

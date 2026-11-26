@@ -92,7 +92,7 @@ return [
     'Account' => 'Аккаунт',
     'Collection' => 'Коллекция',
     'Dashboard' => 'Панель управления',
-    'My shop page' => 'Страница магазина',
+    'My shop page' => 'Страница магазина', 'No sets yet' => 'Наборов пока нет', 'View my shop page' => 'Открыть страницу магазина', 'Shop page embed code for posting to other sites' => 'Код страницы магазина для размещения на других сайтах', 'Copy shop page code' => 'Скопировать код страницы',
     'My products' => 'Мои товары',
     'Orders manager' => 'Управление заказами',
     'My orders' => 'Мои заказы',
@@ -855,7 +855,7 @@ return [
     'All shops' => 'Все магазины',
     'Blog' => 'Блог',
     'Edit profile' => 'Редактировать профиль',
-    'Posts by {name}' => 'Публикации: {name}',
+    
     'All posts ({n})' => 'Все публикации ({n})',
     'This shop is just getting started.' => 'Этот магазин только начинает работу.',
     'Nothing saved' => 'Ничего не сохранено',

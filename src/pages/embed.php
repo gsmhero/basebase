@@ -1,6 +1,6 @@
 <?php
 /*
- * Embeddable shop widget: /embed/product/{id}  /embed/set/{id}  /embed/group/{vendor_id}?grp=Name   (+ ?shop={reseller id})
+ * Embeddable shop widget: /embed/product/{id}  /embed/set/{id}  /embed/group/{vendor_id}?grp=Name  /embed/shop/{vendor_id}   (+ ?shop={reseller id})
  * Placed in an <iframe> on any site. Guests buy right inside it — no session or cookies needed (stateless signed token).
  */
 header_remove('X-Frame-Options');
@@ -30,6 +30,12 @@ if ($kind === 'product') {
     if ($set) {
         foreach (rows('SELECT p.*, si.qty AS set_qty FROM set_items si JOIN products p ON p.id = si.product_id WHERE si.set_id = ? AND p.status = "active"', [$eid]) as $p) $items[] = ['p' => $p, 'qty' => (int)$p['set_qty']];
         $title = $set['title']; $link = "$host/set/{$set['id']}"; $fixed = true; $shop = (int)$set['vendor_id'];
+    }
+} elseif ($kind === 'shop') {
+    $vs = row('SELECT * FROM vendors WHERE id = ?', [$eid]);
+    if ($vs) {
+        foreach (rows('SELECT p.* FROM products p WHERE p.status = "active" AND (p.id IN (SELECT product_id FROM collection_items WHERE vendor_id = ?) OR p.vendor_id = ?) ORDER BY p.id DESC LIMIT 24', [$eid, $eid]) as $p) $items[] = ['p' => $p, 'qty' => 0];
+        $title = $vs['shop_name']; $link = "$host/shop/{$vs['slug']}"; $shop = $eid;
     }
 } elseif ($kind === 'group') {
     $vs = row('SELECT * FROM vendors WHERE id = ?', [$eid]);

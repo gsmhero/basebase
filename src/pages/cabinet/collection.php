@@ -32,11 +32,6 @@ $items = rows('SELECT p.*, ci.grp, c.name cat_name FROM collection_items ci JOIN
 $sets = rows('SELECT s.*, (SELECT COUNT(*) FROM set_items WHERE set_id = s.id) n, ' . SET_SUM_SQL . ' AS sum FROM product_sets s WHERE s.vendor_id = ? ORDER BY s.id DESC', [$vid]);
 $groups = []; foreach ($items as $i) if ($i['grp'] !== '') $groups[$i['grp']][] = $i;
 
-/** Code to paste into any blog/site: an iframe that shows the products and lets guests buy without leaving. */
-function embed_code(string $src): string {
-    global $host;
-    return '<iframe src="' . $src . '" width="100%" height="260" style="border:0;max-width:720px" loading="lazy" title="basebase.ru"></iframe><script async src="' . $host . '/assets/embed.js"></script>';
-}
 function share_box(string $url, string $label, string $embed = ''): string {
     $code = '<a href="' . $url . '">' . $label . '</a>';
     return '<div class="share-grid"><button type="button" class="btn sm" data-copy="' . e($url) . '">' . ico('link', 14) . ' ' . e(t('Link URL')) . '</button><button type="button" class="btn sm" data-copy="' . e($code) . '">' . ico('code', 14) . ' ' . e(t('Code')) . '</button>'

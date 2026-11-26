@@ -332,3 +332,6 @@ input[type=checkbox],input[type=radio]{width:auto}
 @media (max-width:900px){.top .auth .langsw{display:none}}
 
 .row>.av{flex:none;min-width:0}.av{overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}.blogger b{overflow-wrap:anywhere}.blogger .row>div{min-width:0}
+
+/* shop page: Posts / Products / Sets as large tabs */
+.shop-tabs{display:flex;align-items:center;gap:clamp(20px,4vw,56px);margin:44px 0 24px;flex-wrap:wrap;scroll-margin-top:90px}.shop-tabs>a:not(.btn){font:800 clamp(20px,3vw,28px) var(--f);color:var(--muted);opacity:.7}.shop-tabs>a:not(.btn):hover{opacity:1}.shop-tabs>a.on:not(.btn){color:var(--ink);opacity:1}.shop-tabs>.btn{margin-left:auto}.shop-catalog{margin-top:0}
