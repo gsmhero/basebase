@@ -100,6 +100,14 @@ $vid = (int)$s['vid'];
 /* GET /sellers/{id} */
 if ($sub === '' && $method === 'GET') api_out(['seller_id' => (int)$s['id'], 'email' => $s['email'], 'name' => $s['name'], 'shop_name' => $s['shop_name'], 'shop_url' => site_url() . '/shop/' . $s['slug']]);
 
+/* ----- blog and sets ----- */
+if (($sub === 'posts' || $sub === 'sets') && ($seg[6] ?? '') === '') {
+    require ROOT . '/src/api_blog.php';
+    if (!empty($in['cover_url'])) { @ignore_user_abort(true); @set_time_limit(60); }   // downloading the cover can take longer than the caller waits
+    [$code, $answer] = api_blog($vid, $method, $sub, (string)$sub2, $in, 'api_fetch_image');
+    api_out($answer, $code);
+}
+
 /* ----- products ----- */
 if ($sub === 'products' && $sub2 !== '') {
     $ext = (string)$sub2;

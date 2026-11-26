@@ -43,7 +43,10 @@ if (is_post()) {
         $cover = $post['cover'] ?? null;
         if (!empty($_FILES['cover']['name']) && ($up = save_upload($_FILES['cover']))) $cover = $up;
         if (!empty($_POST['remove_cover'])) $cover = null;
-        if ($post) { q('UPDATE posts SET title = ?, body = ?, cover = ?, status = ? WHERE id = ?', [$title, $body, $cover, $status, $post['id']]); $pid = (int)$post['id']; }
+        if ($post) {   // updated_at tells partner sites to take the new version; a changed cover forgets the partner's picture address
+            $coverHash = $cover === $post['cover'] ? $post['ext_cover_hash'] : null;
+            q('UPDATE posts SET title = ?, body = ?, cover = ?, status = ?, ext_cover_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [$title, $body, $cover, $status, $coverHash, $post['id']]); $pid = (int)$post['id'];
+        }
         else { q('INSERT INTO posts (vendor_id, title, body, cover, status) VALUES (?,?,?,?,?)', [$vid, $title, $body, $cover, $status]); $pid = (int)db()->lastInsertId(); }
 
         q('DELETE FROM post_items WHERE post_id = ?', [$pid]);

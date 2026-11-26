@@ -79,6 +79,18 @@ Custom fields are stored as `products.specs` (ordered key/value list). Any new k
   "qty": 2, "price": 2450.00, "seller_receives": 4425.00 }
 ```
 
+### 4.3 Blog and sets
+
+| Method & path | Purpose |
+|---|---|
+| `GET /sellers/{seller_id}/posts` | All posts of the shop, drafts too → `{ posts: [{ post_id, external_id, title, body, status, products: [{ product_id }], cover_url, url, created_at, updated_at }], complete }`. At most 500; `complete: false` when the list is cut. |
+| `POST /sellers/{seller_id}/posts` | Create `{ external_id, title, body, status, products: [ids], cover_url }` → `201 { post_id, url, updated_at }`. Idempotent by `external_id` (`200`). |
+| `PUT /sellers/{seller_id}/posts/{post_id}` | Same body; fields not sent are kept, `remove_cover: true` removes the cover. `404 Post not found.` |
+| `DELETE /sellers/{seller_id}/posts/{post_id}` | Delete → `{}`. |
+| `GET /sellers/{seller_id}/sets` | `{ sets: [{ set_id, title, items, sum, url }] }`. |
+
+`title` ≤ 255, `body` ≤ 20000. Only the shop's own or collected active products are attached; attached sets and groups are never changed. The cover is downloaded when its `https` address changes.
+
 ## 5. Partner-site API (called by Basebase) — base `{site}/api/basebase`
 
 | Method & path | Purpose |
