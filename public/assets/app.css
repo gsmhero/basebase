@@ -245,6 +245,8 @@ input[type=checkbox],input[type=radio]{width:auto}
 /* layout safety: grid children may shrink instead of overflowing */
 .dash-grid>*,.cab-main,.cab-main>div>*{min-width:0}
 .share-box>*{min-width:0}.share-box input{flex:1}
+/* dropdowns in table cells (user role, order status): as wide as their longest option, never squeezed */
+.tbl .share-box select{width:auto;flex:none}
 .share-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.share-grid .btn{padding:8px 6px;font-size:12.5px;gap:5px;min-width:0}
 .soc-row{display:grid;grid-template-columns:74px minmax(0,1fr) 92px;gap:8px;margin-bottom:10px;align-items:center}
 .soc-row b{font-size:13px}
