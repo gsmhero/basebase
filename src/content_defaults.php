@@ -14,6 +14,8 @@ return [
 <p>На сайте могут быть ссылки на сторонние сайты и социальные сети. Мы не отвечаем за их содержимое и правила обработки данных.</p>
 <h2>Работа сайта</h2>
 <p>Мы стремимся, чтобы сайт работал без перерывов и ошибок, но не можем этого гарантировать. Ответственность ограничивается в той мере, в какой это допускает закон; права потребителей, установленные законом, сохраняются в полном объёме.</p>
+<h2>Владелец сайта</h2>
+<p>ИП Семенов Дмитрий Александрович<br>ИНН 236705279082<br>ОГРНИП 326237500545873<br>Адрес: Краснодарский край, г. Сочи, ФТ «Сириус», ул. Тростниковая, 19</p>
 HTML,
         'en' => <<<'HTML'
 <p>basebase.ru is a dropshipping marketplace: suppliers list products, resellers and bloggers collect them into their own shops, and customers place orders.</p>
@@ -25,11 +27,15 @@ HTML,
 <p>The site may link to other websites and social networks. We are not responsible for their content or the way they handle data.</p>
 <h2>Availability of the site</h2>
 <p>We aim to keep the site running without interruptions or errors but cannot guarantee it. Liability is limited as far as the law allows; your statutory rights as a consumer are not affected.</p>
+<h2>Site owner</h2>
+<p>Individual entrepreneur Semenov Dmitry Aleksandrovich<br>INN (taxpayer number) 236705279082<br>OGRNIP (registration number) 326237500545873<br>Address: Trostnikovaya 19, Sirius Federal Territory, Sochi, Krasnodar Krai, Russia</p>
 HTML,
     ],
     'privacy' => [
         'ru' => <<<'HTML'
 <p>Эта политика объясняет, какие данные получает basebase.ru, зачем они нужны и что вы можете с ними сделать.</p>
+<h2>Оператор персональных данных</h2>
+<p>ИП Семенов Дмитрий Александрович<br>ИНН 236705279082<br>ОГРНИП 326237500545873<br>Адрес: Краснодарский край, г. Сочи, ФТ «Сириус», ул. Тростниковая, 19</p>
 <h2>Какие данные мы получаем</h2>
 <ul>
 <li><strong>Учётная запись:</strong> имя, адрес электронной почты, телефон.</li>
@@ -57,6 +63,8 @@ HTML,
 HTML,
         'en' => <<<'HTML'
 <p>This policy explains what data basebase.ru receives, why it is needed and what you can do about it.</p>
+<h2>Data controller</h2>
+<p>Individual entrepreneur Semenov Dmitry Aleksandrovich<br>INN (taxpayer number) 236705279082<br>OGRNIP (registration number) 326237500545873<br>Address: Trostnikovaya 19, Sirius Federal Territory, Sochi, Krasnodar Krai, Russia</p>
 <h2>What we receive</h2>
 <ul>
 <li><strong>Account:</strong> name, e-mail address, phone number.</li>
