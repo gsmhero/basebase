@@ -388,7 +388,7 @@ function layout(string $title, callable $body, array $opt = []): void {
 <footer class="foot">
   <div class="wrap foot-in">
     <div><?= logo('logo sm') ?><p class="muted"><?= t('Multivendor marketplace with dropshipping.<br>Collect · Share · Earn.') ?></p></div>
-    <div><b><?= t('Marketplace') ?></b><a href="/products"><?= t('Products') ?></a><a href="/blogs"><?= t('Blogs &amp; shops') ?></a><a href="/faq"><?= t('FAQ') ?></a></div>
+    <div><b><?= t('Marketplace') ?></b><a href="/products"><?= t('Products') ?></a><a href="/blogs"><?= t('Blogs &amp; shops') ?></a><a href="/howto"><?= t('How to') ?></a><a href="/faq"><?= t('FAQ') ?></a><a href="/about"><?= t('About us') ?></a></div>
     <div><b><?= t('Account') ?></b><a href="/cabinet"><?= t('Cabinet') ?></a><a href="/cabinet/collection"><?= t('Collection') ?></a><a href="/cart"><?= t('Cart') ?></a></div>
   </div>
   <div class="wrap copy">© <?= date('Y') ?> basebase.ru <?= lang_switcher('langsw foot-lang') ?></div>
@@ -417,6 +417,7 @@ const CABINET_MENU_ORDER = [
     'messenger',   // Messenger
     'users',       // Users manager   (admin only)
     'agents',      // Agents manager  (admin only)
+    'content',     // Site pages      (admin only)
     'settings',    // Settings
     'agent',       // Partner site    (agent accounts)
 ];
@@ -438,7 +439,7 @@ function cabinet_menu_items(array $u): array {
     if ($shop && !$sub) $m['team'] = ['/cabinet/team', 'users', N_('Team')];
     if (!$sub) $m['settings'] = ['/cabinet/settings', 'settings', N_('Settings')];
     if ($u['role'] === 'agent' && !$sub) $m['agent'] = ['/cabinet/agent', 'share', N_('Partner site')];
-    if ($u['role'] === 'admin') { $m['users'] = ['/admin/users', 'users', N_('Users manager')]; $m['agents'] = ['/admin/agents', 'share', N_('Agents manager')]; }
+    if ($u['role'] === 'admin') { $m['users'] = ['/admin/users', 'users', N_('Users manager')]; $m['agents'] = ['/admin/agents', 'share', N_('Agents manager')]; $m['content'] = ['/admin/content', 'edit', N_('Site pages')]; }
     return $m;
 }
 

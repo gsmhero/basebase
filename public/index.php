@@ -6,6 +6,7 @@ require ROOT . '/src/i18n.php';
 require ROOT . '/src/migrate.php';
 require ROOT . '/src/mail.php';
 require ROOT . '/src/finance.php';
+require ROOT . '/src/content.php';
 require ROOT . '/src/webhooks.php';
 
 set_exception_handler(function (Throwable $e) {
@@ -23,7 +24,7 @@ $seg = $path === '' ? [] : explode('/', $path);
 $page = $seg[0] ?? 'home';
 $pages = ROOT . '/src/pages';
 
-$simple = ['home', 'faq', 'blogs', 'login', 'register', 'logout', 'cart', 'watch', 'product', 'shop', 'set', 'do', 'blog', 'invite', 'embed', 'reset'];
+$simple = ['home', 'faq', 'howto', 'about', 'blogs', 'login', 'register', 'logout', 'cart', 'watch', 'product', 'shop', 'set', 'do', 'blog', 'invite', 'embed', 'reset'];
 $file = null;
 if ($page === 'products') $file = "$pages/catalog.php";
 elseif ($page === 'api') $file = ROOT . '/src/api.php';
@@ -33,7 +34,7 @@ elseif ($page === 'cabinet') {
     if (in_array($sub, ['dash', 'products', 'collection', 'orders', 'stats', 'messenger', 'profile', 'settings', 'notifications', 'blog', 'team', 'agent', 'import', 'shop'], true)) $file = "$pages/cabinet/$sub.php";
 } elseif ($page === 'admin') {
     $sub = $seg[1] ?? 'users';
-    if (in_array($sub, ['users', 'seed', 'mail', 'agents'], true)) $file = "$pages/admin/$sub.php";
+    if (in_array($sub, ['users', 'seed', 'mail', 'agents', 'content'], true)) $file = "$pages/admin/$sub.php";
 }
 
 if (!$file || !is_file($file)) {
