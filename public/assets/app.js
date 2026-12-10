@@ -54,6 +54,46 @@
     show(w.dataset.tabs || btns[0]?.dataset.tab);
   });
 
+  // formatted text editor (Site pages): the textarea stays as the field that is sent
+  $$('[data-rich]').forEach(box => {
+    const area = $('textarea', box), bar = $('.rich-bar', box), ed = document.createElement('div');
+    ed.className = 'rich rich-ed'; ed.contentEditable = 'true'; ed.lang = area.lang;
+    ed.setAttribute('role', 'textbox'); ed.setAttribute('aria-multiline', 'true'); ed.setAttribute('aria-label', area.getAttribute('aria-label'));
+    ed.innerHTML = area.value;   // cleaned on the server
+    ed.style.minHeight = area.rows * 1.6 + 'em';
+    area.after(ed); area.hidden = true; bar.hidden = false;
+    area.form.insertAdjacentHTML('beforeend', '<input type="hidden" name="rich" value="1">');
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+    let range = null;
+    const sync = () => { area.value = ed.innerHTML; };
+    const keep = () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) range = s.getRangeAt(0).cloneRange(); };
+    document.addEventListener('selectionchange', keep);
+    bar.addEventListener('pointerdown', keep); bar.addEventListener('focusin', keep);   // before a menu takes the focus
+    const run = (cmd, val) => {
+      ed.focus();
+      if (range) { const s = getSelection(); s.removeAllRanges(); s.addRange(range); }
+      document.execCommand('styleWithCSS', false, false);
+      document.execCommand('defaultParagraphSeparator', false, 'p');
+      document.execCommand(cmd, false, val);
+      if (cmd === 'removeFormat') { document.execCommand('formatBlock', false, 'p'); $$('span', ed).forEach(x => { if (getSelection().containsNode(x, true)) x.replaceWith(...x.childNodes); }); }
+      // the browser marks sizes with <font size>: turn them into size classes
+      $$('font[size]', ed).forEach(f => {
+        const span = document.createElement('span'); span.className = 'fs-' + ({ 2: 's', 3: 'm', 5: 'l', 6: 'xl' }[f.getAttribute('size')] || 'm');
+        $$('span', f).forEach(x => x.replaceWith(...x.childNodes));
+        span.append(...f.childNodes); f.replaceWith(span); getSelection().selectAllChildren(span);
+      });
+      sync();
+    };
+    bar.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-cmd]'); if (b) run(b.dataset.cmd); });
+    $$('select', bar).forEach(s => s.addEventListener('change', () => { if (s.value) run('style' in s.dataset ? 'formatBlock' : 'fontSize', s.value); s.value = ''; }));
+    // paste as plain text, so styles from other sites do not come along
+    ed.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+    ed.addEventListener('drop', e => e.preventDefault());
+    ed.addEventListener('input', sync);
+    area.form.addEventListener('submit', sync);
+  });
+
   // confirm
   document.addEventListener('submit', e => { const c = e.target.dataset.confirm; if (c && !confirm(c)) e.preventDefault(); });
 

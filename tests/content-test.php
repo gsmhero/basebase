@@ -76,6 +76,7 @@ web('admin/content.php', 1, "/admin/content/$id", ['title_en' => 'How to collect
 ok($count() === 1 && content_howto($id)['title_en'] === 'How to collect products', 'admin edits a guide');
 [, $html] = web('admin/content.php', 1, "/admin/content/$id");
 ok(str_contains($html, 'value="How to collect products"') && str_contains($html, 'Откройте каталог.'), 'the edit form is filled in');
+ok(str_contains($html, 'class="rich-bar"') && str_contains($html, '&lt;p&gt;Откройте каталог.&lt;br&gt;'), 'the editor gets the formatting buttons and the old plain text as paragraphs');
 [, $html] = web('admin/content.php', 1, '/admin/content/new', ['title_ru' => 'Только заголовок', 'body_ru' => '  ', 'title_en' => '', 'body_en' => ''] + $guide);
 ok($count() === 1 && str_contains($html, 'value="Только заголовок"'), 'a guide without a text is not saved and the typed title stays in the form');
 web('admin/content.php', 1, '/admin/content/new', ['title_ru' => 'Черновик', 'status' => 'draft', 'position' => '1'] + $guide);
@@ -97,9 +98,29 @@ web('admin/content.php', 1, '/admin/content/about', ['_t' => 'tok', 'title_ru' =
 web('admin/content.php', 1, '/admin/content/about', ['_t' => 'tok', 'title_ru' => 'Наша команда', 'body_ru' => 'Мы <b>базабаза</b>', 'title_en' => '', 'body_en' => 'We are basebase']);
 ok((int)val("SELECT COUNT(*) FROM content_pages WHERE slug = 'about'") === 1, 'About us is one page, updated in place');
 [, $html] = web('about.php', 0, '/about');
-ok(str_contains($html, '<h1>Наша команда</h1>') && str_contains($html, 'Мы &lt;b&gt;базабаза&lt;/b&gt;'), 'visitor sees the admin text, escaped');
+ok(str_contains($html, '<h1>Наша команда</h1>') && str_contains($html, '<p>Мы &lt;b&gt;базабаза&lt;/b&gt;</p>'), 'visitor sees the admin text; plain text stays escaped');
 ok(content_text(content_about(), 'body', 'en') === 'We are basebase' && content_text(content_about(), 'title', 'en') === 'Наша команда', 'language fallback on About us');
 ok(count(content_howtos(true)) === 3 && content_howto((int)content_about()['id']) === null, 'About us is not one of the guides');
+
+/* ---------- formatted text ---------- */
+$rich = '<h2>T</h2><p><strong>a</strong> <em>b</em> <u>c</u> <s>d</s></p><ul><li>x</li></ul><ol><li><span class="fs-xl">y</span></li></ol>';
+ok(content_sanitize($rich) === $rich, 'sizes, styles and lists are kept');
+ok(content_sanitize('<div><b>a</b> <i>b</i> <font size="5">c</font></div>') === '<p><strong>a</strong> <em>b</em> <span class="fs-l">c</span></p>', 'browser editor tags are normalised');
+ok(content_sanitize('one<div>two</div>') === '<p>one</p><p>two</p>', 'loose text gets a paragraph');
+ok(content_sanitize('<p><ul><li>a</li></ul></p>') === '<ul><li>a</li></ul>', 'a list inside a paragraph is moved out');
+$out = content_sanitize('<p onclick="a()" style="x">hi<script>alert(1)</script><img src=x onerror=a()><a href="javascript:a()">link</a><span class="x" style="y">s</span><iframe src=x></iframe><svg/onload=a()> &lt;script&gt; <scr<script></script>ipt>z</p><!-- c -->');
+ok(!preg_match('~<(?!/?(p|strong|em|u|s|ul|ol|li|h2|h3|br)>|/span>|span class="fs-(s|m|l|xl)">)~', $out) && !str_contains($out, 'alert') && str_contains($out, '&lt;script&gt;') && str_contains($out, 'link'), 'scripts, links, attributes and unknown tags are removed');
+ok(content_sanitize('<div><ul><li>a</li></ul></div>') === '<ul><li>a</li></ul>', 'no empty paragraph is left around a list');
+ok(content_sanitize('<p><br></p><p>&nbsp;</p>') === '', 'an editor with no text is empty');
+ok(content_sanitize('<p><b>a</p><p>b</b></p>') === '<p><strong>a</strong></p><p>b</p>', 'unclosed tags are closed');
+ok(content_input(['rich' => '1', 'body_ru' => 'a <img src=x>'])['body_ru'] === '<p>a </p>', 'editor input is always cleaned');
+$before = $count();
+web('admin/content.php', 1, '/admin/content/new', ['_t' => 'tok', 'rich' => '1', 'title_ru' => 'Пустой', 'body_ru' => '<p><br></p>', 'title_en' => '', 'body_en' => '<br>', 'position' => '9', 'status' => 'published']);
+ok($count() === $before, 'a guide with an empty editor is not saved');
+web('admin/content.php', 1, '/admin/content/about', ['_t' => 'tok', 'rich' => '1', 'title_ru' => '', 'body_ru' => '<h2>Кто мы</h2><p><font size="6">Мы</font><img src=x onerror=a()></p>', 'title_en' => '', 'body_en' => '<p><br></p>']);
+[, $html] = web('about.php', 0, '/about');
+ok(str_contains($html, '<h2>Кто мы</h2><p><span class="fs-xl">Мы</span></p>') && !str_contains($html, 'onerror'), 'visitor sees the formatting and nothing else');
+ok(content_about()['body_en'] === '' && str_contains($html, 'content="Кто мы Мы"'), 'empty language stays empty; the description is plain text');
 
 /* ---------- delete ---------- */
 web('admin/content.php', 1, '/admin/content', ['_t' => 'tok', 'do' => 'delete', 'id' => (string)content_about()['id']]);

@@ -18,7 +18,7 @@ Sellers upload an `.xlsx` / `.csv` export (OZON, Wildberries, Yandex Market or a
 Code: `src/import/` (`SheetReader` dependency-free xlsx/csv reader, `ImportKit` shared header detection / mapping / templates, `catalog.php` field rules, `BbImport` validation + DB writes), page `src/pages/cabinet/import.php`. Working files live in `storage/import/` (removed after 2 days). Tests: `php tests/import-test.php`.
 
 ## Site pages: How to and About us (administrator → Site pages)
-The administrator writes the How-to guides (`/howto`) and the About us page (`/about`), both linked in the footer. Each text has a Russian and an English version; an empty one falls back to the other. Plain text, line breaks kept.
+The administrator writes the How-to guides (`/howto`) and the About us page (`/about`), both linked in the footer. Each text has a Russian and an English version; an empty one falls back to the other. The text editor sets size and style (headings, bold, italic, underline, strikethrough, lists); only those tags are kept (`content_sanitize()`).
 Code: `src/content.php`, `src/pages/admin/content.php`, table `content_pages`. Test: `php tests/content-test.php`.
 
 ## Temporary: testing mode "Shipped counts as Delivered"

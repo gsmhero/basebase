@@ -4,8 +4,87 @@ declare(strict_types=1);
 /*
  * Texts written by the administrator (table content_pages): How-to guides and the About us page.
  * Each text has a Russian and an English version; a visitor gets their language, or the other one when it is empty.
- * They are plain text: shown escaped, with line breaks kept. Edited in src/pages/admin/content.php.
+ * Bodies are formatted text (sizes and styles) cut down to the few tags content_sanitize() writes; older ones are plain
+ * text with line breaks. Show a body only through content_html(). Edited in src/pages/admin/content.php.
  */
+
+/** Whether a stored body is formatted HTML (and not plain text). */
+function content_is_rich(string $s): bool { return preg_match('~^\s*<(p|h2|h3|ul|ol)>~', $s) === 1; }
+
+/** A stored body as safe HTML. */
+function content_html(string $s): string {
+    $s = trim($s);
+    if ($s === '' || content_is_rich($s)) return content_sanitize($s);
+    return implode("\n", array_map(fn($p) => '<p>' . nl2br(e($p), false) . '</p>', preg_split('~\n\s*\n~', str_replace("\r\n", "\n", $s))));
+}
+
+/**
+ * Rebuilds editor HTML from a short list of tags. Nothing from the input is copied as markup: every tag in the result is
+ * written here (the only attribute is a size class) and all text is escaped. Returns '' when there is no visible text.
+ */
+function content_sanitize(string $html): string {
+    static $block = ['p' => 'p', 'div' => 'p', 'blockquote' => 'p', 'h1' => 'h2', 'h2' => 'h2', 'h3' => 'h3', 'h4' => 'h3', 'h5' => 'h3', 'h6' => 'h3'];
+    static $inline = ['b' => 'strong', 'strong' => 'strong', 'i' => 'em', 'em' => 'em', 'u' => 'u', 's' => 's', 'strike' => 's', 'del' => 's', 'span' => 'span', 'font' => 'span'];
+    static $sizes = ['2' => 's', '3' => 'm', '5' => 'l', '6' => 'xl'];   // <font size> as the browser's editor writes it
+    $html = preg_replace('~<!--.*?(-->|$)|<(script|style)\b.*?(</\2\s*>|$)~is', '', $html) ?? '';
+    $out = ''; $stack = [];   // open elements: [name, closing tag, source tag of an inline one]
+    $at = function (array $names) use (&$stack): int { for ($i = count($stack) - 1; $i >= 0; $i--) if (in_array($stack[$i][0], $names, true)) return $i; return -1; };
+    $closeFrom = function (int $i) use (&$stack, &$out): void { while (count($stack) > max(0, $i)) $out .= array_pop($stack)[1]; };
+    $open = function (string $name, string $source = '') use (&$stack, &$out): void { $out .= "<$name>"; $stack[] = [$name, "</$name>", $source]; };
+    $container = function () use ($at, $open): void {   // text and inline tags need a paragraph, heading or list item around them
+        $text = $at(['p', 'h2', 'h3', 'li']); $list = $at(['ul', 'ol']);
+        if ($text < 0 && $list < 0) $open('p'); elseif ($text < $list) $open('li');
+    };
+    foreach (preg_split('~(</?[a-zA-Z!?][^>]*>)~', $html, -1, PREG_SPLIT_DELIM_CAPTURE) as $n => $part) {
+        if ($n % 2 === 0) {
+            $text = html_entity_decode($part, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if ($text === '' || (trim($text) === '' && $at(['p', 'h2', 'h3', 'li']) < 0)) continue;
+            $container();
+            $out .= htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            continue;
+        }
+        if (!preg_match('~^<(/?)([a-zA-Z][a-zA-Z0-9]*)~', $part, $m)) continue;
+        $closing = $m[1] === '/'; $tag = strtolower($m[2]);
+        if ($tag === 'br') { $container(); $out .= '<br>'; }
+        elseif (isset($block[$tag])) {
+            if ($at(['li']) >= 0) continue;   // list items stay one block
+            if (!$closing) { $closeFrom(0); $open($block[$tag]); }
+            elseif (($i = $at(['p', 'h2', 'h3'])) >= 0) $closeFrom($i);
+        } elseif ($tag === 'ul' || $tag === 'ol') {
+            if ($closing) { if (($i = $at([$tag])) >= 0) $closeFrom($i); continue; }
+            $i = $at(['li']);
+            $closeFrom($i >= 0 ? $i + 1 : 0);
+            $open($tag);
+        } elseif ($tag === 'li') {
+            $list = $at(['ul', 'ol']);
+            if ($closing) { if (($i = $at(['li'])) > $list) $closeFrom($i); continue; }
+            if ($list < 0) { $closeFrom(0); $open('ul'); } else $closeFrom($list + 1);
+            $open('li');
+        } elseif (isset($inline[$tag])) {
+            if ($closing) {   // close the matching source tag, whatever it became
+                for ($i = count($stack) - 1; $i >= 0; $i--) if ($stack[$i][2] === $tag) { $closeFrom($i); break; }
+                continue;
+            }
+            $size = null;
+            if ($tag === 'span' && preg_match('~\sclass\s*=\s*["\']?fs-(xl|s|m|l)\b~i', $part, $c)) $size = strtolower($c[1]);
+            if ($tag === 'font' && preg_match('~\ssize\s*=\s*["\']?(\d)~i', $part, $c)) $size = $sizes[$c[1]] ?? null;
+            $container();
+            if ($inline[$tag] !== 'span') $open($inline[$tag], $tag);
+            elseif ($size !== null) { $out .= '<span class="fs-' . $size . '">'; $stack[] = ['span', '</span>', $tag]; }
+            else $stack[] = ['span', '', $tag];   // a span without a size: keep its text only
+        }
+    }
+    $closeFrom(0);
+    $out = str_replace('<p></p>', '', $out);   // left behind where the editor wraps a list in a block
+    $plain = html_entity_decode(strip_tags($out), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return preg_replace('~[\s\x{00A0}\x{200B}]+~u', '', $plain) === '' ? '' : $out;
+}
+
+/** The visible text of a body on one line, for the page description. */
+function content_plain(string $s): string {
+    $s = html_entity_decode(strip_tags(preg_replace('~<(br|/p|/h2|/h3|/li)>~', ' ', content_html($s))), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return trim(preg_replace('~\s+~u', ' ', $s));
+}
 
 /** The title or body ('title' / 'body') of a row in the visitor's language, falling back to the other language. */
 function content_text(?array $row, string $field, ?string $lang = null): string {
@@ -30,7 +109,9 @@ function content_input(array $in): array {
     $out = [];
     foreach (array_keys(LANGS) as $l) {
         $out["title_$l"] = mb_substr(trim((string)($in["title_$l"] ?? '')), 0, 255);
-        $out["body_$l"] = trim(str_replace("\r\n", "\n", (string)($in["body_$l"] ?? '')));
+        $body = trim(str_replace("\r\n", "\n", (string)($in["body_$l"] ?? '')));
+        // the editor sends rich=1; without scripts the plain field is saved as typed
+        $out["body_$l"] = !empty($in['rich']) || content_is_rich($body) ? content_sanitize($body) : $body;
     }
     return $out;
 }

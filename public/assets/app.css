@@ -337,3 +337,15 @@ input[type=checkbox],input[type=radio]{width:auto}
 
 /* shop page: Posts / Products / Sets as large tabs */
 .shop-tabs{display:flex;align-items:center;gap:clamp(20px,4vw,56px);margin:44px 0 24px;flex-wrap:wrap;scroll-margin-top:90px}.shop-tabs>a:not(.btn){font:800 clamp(20px,3vw,28px) var(--f);color:var(--muted);opacity:.7}.shop-tabs>a:not(.btn):hover{opacity:1}.shop-tabs>a.on:not(.btn){color:var(--ink);opacity:1}.shop-tabs>.btn{margin-left:auto}.shop-catalog{margin-top:0}
+
+/* formatted texts: How to, About us and their editor */
+.rich{font-size:16px;line-height:1.7;color:var(--ink2);overflow-wrap:anywhere}
+.faq details .rich{margin-top:12px}.faq details .rich p,.rich p{margin:0 0 .7em}.rich>:last-child,.faq details .rich>:last-child{margin-bottom:0}
+.rich h2{font-size:24px;line-height:1.3;margin:1em 0 .5em}.rich h3{font-size:19px;line-height:1.35;margin:1em 0 .4em}.rich>:first-child{margin-top:0}
+.rich ul,.rich ol{margin:0 0 .7em;padding-left:24px}.rich ul{list-style:disc}.rich ol{list-style:decimal}
+.rich .fs-s{font-size:13.5px}.rich .fs-m{font-size:16px}.rich .fs-l{font-size:20px}.rich .fs-xl{font-size:26px;line-height:1.35}
+.rich-bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.rich-bar[hidden]{display:none}
+.rich-bar select{width:122px;padding:6px 8px}.rich-bar button{min-width:34px;height:36px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.rich-bar button:hover{border-color:var(--accent)}
+.rich-ed{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:60vh;overflow-y:auto;font-weight:400}
+.rich-ed:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}

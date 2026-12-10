@@ -8,12 +8,23 @@ $sub = $seg[2] ?? '';
 $tabs = function (bool $about): string {
     return '<div class="tabs"><a class="' . ($about ? '' : 'on') . '" href="/admin/content">' . e(t('How to')) . '</a><a class="' . ($about ? 'on' : '') . '" href="/admin/content/about">' . e(t('About us')) . '</a></div>';
 };
+/** The formatting buttons above a text field; public/assets/app.js shows them and turns the field into an editor. */
+$toolbar = function (): string {
+    $opt = fn(string $v, string $label): string => '<option value="' . $v . '">' . e($label) . '</option>';
+    $btn = fn(string $cmd, string $label, string $face): string => '<button type="button" data-cmd="' . $cmd . '" title="' . e($label) . '" aria-label="' . e($label) . '">' . $face . '</button>';
+    return '<div class="rich-bar" hidden>'
+        . '<select data-style aria-label="' . e(t('Style')) . '"><option value="">' . e(t('Style')) . '</option>' . $opt('p', t('Normal text')) . $opt('h2', t('Heading')) . $opt('h3', t('Subheading')) . '</select>'
+        . '<select data-size aria-label="' . e(t('Size')) . '"><option value="">' . e(t('Size')) . '</option>' . $opt('2', t('Small')) . $opt('3', t('Normal')) . $opt('5', t('Large')) . $opt('6', t('Very large')) . '</select>'
+        . $btn('bold', t('Bold'), '<b>B</b>') . $btn('italic', t('Italic'), '<i>I</i>') . $btn('underline', t('Underline'), '<u>U</u>') . $btn('strikeThrough', t('Strikethrough'), '<s>S</s>')
+        . $btn('insertUnorderedList', t('Bulleted list'), '•&thinsp;≡') . $btn('insertOrderedList', t('Numbered list'), '1.&thinsp;≡') . $btn('removeFormat', t('Clear formatting'), '✕')
+        . '</div>';
+};
 /** Title and text inputs for each language. */
-$langFields = function (array $v, bool $required) {
+$langFields = function (array $v, bool $required) use ($toolbar) {
     foreach (LANGS as $l => $name): ?>
     <h3 style="margin:<?= $l === 'ru' ? '0' : '22px' ?> 0 12px"><?= e($name) ?></h3>
     <?= field(t('Title'), "title_$l", $v["title_$l"] ?? '', 'text', 'maxlength="255" lang="' . $l . '"') ?>
-    <label class="fld"><span><?= t('Text') ?></span><textarea name="body_<?= $l ?>" rows="<?= $required ? 10 : 14 ?>" lang="<?= $l ?>"><?= e($v["body_$l"] ?? '') ?></textarea></label>
+    <div class="fld" data-rich><span><?= t('Text') ?></span><?= $toolbar() ?><textarea name="body_<?= $l ?>" rows="<?= $required ? 10 : 14 ?>" lang="<?= $l ?>" aria-label="<?= e(t('Text') . ' — ' . $name) ?>"><?= e($v["body_$l"] ?? '') ?></textarea></div>
     <?php endforeach;
 };
 
@@ -26,8 +37,9 @@ if ($sub === 'about') {
         redirect('/admin/content/about');
     }
     $v = content_about() ?? [];
+    foreach (array_keys(LANGS) as $l) $v["body_$l"] = content_html((string)($v["body_$l"] ?? ''));   // the editor takes HTML
     layout(t('Site pages'), function () use ($v, $tabs, $langFields) { ?>
-    <div class="card-h"><div><h2 style="margin:0"><?= t('Site pages') ?></h2><span class="muted"><?= t('Plain text, line breaks are kept. If one language is left empty, visitors see the other one.') ?></span></div><a class="btn" href="/about" target="_blank" rel="noopener"><?= ico('eye', 16) ?> <?= t('View page') ?></a></div>
+    <div class="card-h"><div><h2 style="margin:0"><?= t('Site pages') ?></h2><span class="muted"><?= t('Select text to change its size or style. If one language is left empty, visitors see the other one.') ?></span></div><a class="btn" href="/about" target="_blank" rel="noopener"><?= ico('eye', 16) ?> <?= t('View page') ?></a></div>
     <?= $tabs(true) ?>
     <form method="post" class="card"><?= csrf_field() ?>
       <?php $langFields($v, false); ?>
@@ -68,6 +80,7 @@ if (is_post()) {
     flash($error, 'bad');   // the form below keeps what was typed
 }
 $v = (is_post() ? content_input($_POST) + $_POST : $guide) ?? ['position' => count(content_howtos(true)) + 1];
+foreach (array_keys(LANGS) as $l) $v["body_$l"] = content_html((string)($v["body_$l"] ?? ''));
 
 layout($guide ? t('Edit guide') : t('New guide'), function () use ($guide, $v, $langFields) { ?>
 <div class="card-h"><div><div class="crumbs" style="margin:0"><a href="/admin/content"><?= t('Site pages') ?></a> /</div><h2 style="margin:0"><?= $guide ? t('Edit guide') : t('New guide') ?></h2></div></div>
@@ -78,7 +91,7 @@ layout($guide ? t('Edit guide') : t('New guide'), function () use ($guide, $v, $
       <label class="fld"><span><?= t('Status') ?></span><select name="status"><option value="published"><?= t('Published') ?></option><option value="draft" <?= ($v['status'] ?? '') === 'draft' ? 'selected' : '' ?>><?= t('Draft — only you') ?></option></select></label>
       <?= field(t('Order'), 'position', (int)($v['position'] ?? 0), 'number', 'min="0" max="9999"') ?>
       <button class="btn gold block lg"><?= t('Save') ?></button>
-      <p class="muted sm" style="margin-bottom:0"><?= t('Plain text, line breaks are kept. If one language is left empty, visitors see the other one.') ?></p></div>
+      <p class="muted sm" style="margin-bottom:0"><?= t('Select text to change its size or style. If one language is left empty, visitors see the other one.') ?></p></div>
   </section>
 </form>
 <?php }, ['cabinet' => true]);
