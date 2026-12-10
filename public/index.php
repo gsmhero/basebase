@@ -24,7 +24,7 @@ $seg = $path === '' ? [] : explode('/', $path);
 $page = $seg[0] ?? 'home';
 $pages = ROOT . '/src/pages';
 
-$simple = ['home', 'faq', 'howto', 'about', 'blogs', 'login', 'register', 'logout', 'cart', 'watch', 'product', 'shop', 'set', 'do', 'blog', 'invite', 'embed', 'reset'];
+$simple = ['home', 'faq', 'howto', 'about', 'disclaimer', 'privacy', 'cookies', 'blogs', 'login', 'register', 'logout', 'cart', 'watch', 'product', 'shop', 'set', 'do', 'blog', 'invite', 'embed', 'reset'];
 $file = null;
 if ($page === 'products') $file = "$pages/catalog.php";
 elseif ($page === 'api') $file = ROOT . '/src/api.php';

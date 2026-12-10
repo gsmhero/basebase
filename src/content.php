@@ -106,11 +106,28 @@ function content_item(string $section, int $id): ?array { return row('SELECT * F
 /** The row of a page: 'about' (name and text) or 'howto' (name only). */
 function content_page(string $slug): ?array { return row('SELECT * FROM content_pages WHERE slug = ?', [$slug]); }
 
-/** The name of the How to or About us page in the visitor's language: the administrator's, or the standard one. */
+/** Text pages with a standard text in src/content_defaults.php, in footer order. */
+const CONTENT_LEGAL = ['disclaimer', 'privacy', 'cookies'];
+
+/** The standard name of a page. */
+function content_default_name(string $slug): string {
+    return match ($slug) { 'about' => t('About us'), 'disclaimer' => t('Disclaimer'), 'privacy' => t('Privacy policy'), 'cookies' => t('Cookies'), default => t('How to') };
+}
+
+/** The text of a legal page in a language: the administrator's, or the standard one in that same language. */
+function content_body(string $slug, ?string $lang = null): string {
+    static $defaults = null;
+    $defaults ??= require __DIR__ . '/content_defaults.php';
+    $lang ??= current_lang();
+    $own = trim((string)(content_page($slug)['body_' . $lang] ?? ''));
+    return $own !== '' ? $own : $defaults[$slug][$lang];
+}
+
+/** The name of a page in the visitor's language: the administrator's, or the standard one. */
 function content_name(string $slug): string {
     try { $own = trim((string)(content_page($slug)['title_' . current_lang()] ?? '')); }
     catch (Throwable $e) { $own = ''; }   // the footer must not break an error page
-    return $own !== '' ? $own : ($slug === 'about' ? t('About us') : t('How to'));
+    return $own !== '' ? $own : content_default_name($slug);
 }
 
 /** The four text fields from a submitted form. */
@@ -138,12 +155,12 @@ function content_save_item(string $section, int $id, array $in): array {
 }
 function content_delete_item(string $section, int $id): void { q('DELETE FROM content_pages WHERE id = ? AND slug IS NULL AND section = ?', [$id, $section]); }
 
-/** Saves the About us page. Empty fields are allowed: an empty page shows the built-in short description. */
-function content_save_about(array $in): void {
+/** Saves About us or a legal page. Empty fields are allowed: an empty one shows the standard name or text. */
+function content_save_page(string $slug, array $in): void {
     $v = content_input($in);
-    $p = [$v['title_ru'], $v['title_en'], $v['body_ru'], $v['body_en']];
-    if (content_page('about')) q("UPDATE content_pages SET title_ru = ?, title_en = ?, body_ru = ?, body_en = ? WHERE slug = 'about'", $p);
-    else q("INSERT INTO content_pages (slug, title_ru, title_en, body_ru, body_en) VALUES ('about',?,?,?,?)", $p);
+    $p = [$v['title_ru'], $v['title_en'], $v['body_ru'], $v['body_en'], $slug];
+    if (content_page($slug)) q('UPDATE content_pages SET title_ru = ?, title_en = ?, body_ru = ?, body_en = ? WHERE slug = ?', $p);
+    else q('INSERT INTO content_pages (title_ru, title_en, body_ru, body_en, slug) VALUES (?,?,?,?,?)', $p);
 }
 
 /** Saves the name of the How to page; empty means the standard name. */

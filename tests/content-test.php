@@ -156,6 +156,23 @@ ok(content_item('faq', $qid) !== null, 'the guide delete button cannot remove a 
 web('admin/content.php', 1, '/admin/content/faq', ['_t' => 'tok', 'do' => 'delete', 'id' => (string)$qid]);
 ok(content_item('faq', $qid) === null, 'admin deletes a question');
 
+/* ---------- legal pages ---------- */
+foreach (CONTENT_LEGAL as $slug) {
+    [$s, $html] = web("$slug.php", 0, "/$slug");
+    ok($s === 200 && str_contains($html, '<h2>') && str_contains($html, 'href="/' . $slug . '">') && !str_contains($html, '/admin/content'), "$slug has a standard text and a footer link");
+    foreach (array_keys(LANGS) as $l) ok(content_sanitize(content_body($slug, $l)) !== '' && content_page($slug) === null, "$slug $l default");
+}
+foreach ([0, 2, 6] as $uid) web('admin/content.php', $uid, '/admin/content/privacy', ['_t' => 'tok', 'body_ru' => 'Взлом']);
+ok(content_page('privacy') === null, 'only an administrator can edit legal pages');
+[, $html] = web('admin/content.php', 1, '/admin/content/cookies');
+ok(str_contains($html, 'bb_lang'), 'the editor starts from the standard text');
+web('admin/content.php', 1, '/admin/content/privacy', ['_t' => 'tok', 'rich' => '1', 'title_ru' => 'Конфиденциальность', 'body_ru' => '<p>Свой текст<script>a()</script></p>', 'title_en' => '', 'body_en' => '']);
+[, $html] = web('privacy.php', 0, '/privacy');
+ok(str_contains($html, '<h1>Конфиденциальность</h1>') && str_contains($html, '<p>Свой текст</p>') && !str_contains($html, 'a()'), 'visitor sees the edited name and text');
+ok(str_contains(content_body('privacy', 'en'), 'We do not sell personal data.'), 'the empty language keeps the standard text');
+web('admin/content.php', 1, '/admin/content/privacy', ['_t' => 'tok', 'rich' => '1', 'title_ru' => '', 'body_ru' => '<p><br></p>', 'title_en' => '', 'body_en' => '']);
+ok(str_contains(content_body('privacy', 'ru'), 'Мы не продаём персональные данные.'), 'emptying the text brings the standard one back');
+
 /* ---------- delete ---------- */
 web('admin/content.php', 1, '/admin/content', ['_t' => 'tok', 'do' => 'delete', 'id' => (string)content_page('about')['id']]);
 ok(content_page('about') !== null, 'the guide delete button cannot remove About us');

@@ -5,11 +5,14 @@
 //   /admin/content/faq            list of FAQ items
 //   /admin/content/faq/new|{id}   add / edit a FAQ item
 //   /admin/content/about          edit About us
+//   /admin/content/disclaimer|privacy|cookies   edit a legal page
 $u = require_role('admin');
 $sub = $seg[2] ?? '';
 $tabs = function (string $on): string {
     $html = '';
-    foreach (['howto' => ['', content_name('howto')], 'about' => ['/about', content_name('about')], 'faq' => ['/faq', t('FAQ')]] as $key => [$path, $label])
+    $all = ['howto' => ['', content_name('howto')], 'about' => ['/about', content_name('about')], 'faq' => ['/faq', t('FAQ')]];
+    foreach (CONTENT_LEGAL as $s) $all[$s] = ['/' . $s, content_name($s)];
+    foreach ($all as $key => [$path, $label])
         $html .= '<a class="' . ($key === $on ? 'on' : '') . '" href="/admin/content' . $path . '">' . e($label) . '</a>';
     return '<div class="tabs">' . $html . '</div>';
 };
@@ -33,19 +36,21 @@ $langFields = function (array $v, string $titleLabel, string $textLabel, int $ro
     <?php endforeach;
 };
 
-/* ---------- About us ---------- */
-if ($sub === 'about') {
+/* ---------- About us and the legal pages ---------- */
+if ($sub === 'about' || in_array($sub, CONTENT_LEGAL, true)) {
+    $legal = $sub !== 'about';
     if (is_post()) {
         csrf_check();
-        content_save_about($_POST);
+        content_save_page($sub, $_POST);
         flash(t('Page saved.'));
-        redirect('/admin/content/about');
+        redirect('/admin/content/' . $sub);
     }
-    $v = content_page('about') ?? [];
-    foreach (array_keys(LANGS) as $l) $v["body_$l"] = content_html((string)($v["body_$l"] ?? ''));   // the editor takes HTML
-    layout(t('Site pages'), function () use ($v, $tabs, $langFields) { ?>
-    <div class="card-h"><div><h2 style="margin:0"><?= t('Site pages') ?></h2><span class="muted"><?= t('Select text to change its size or style. If one language is left empty, visitors see the other one.') ?></span></div><a class="btn" href="/about" target="_blank" rel="noopener"><?= ico('eye', 16) ?> <?= t('View page') ?></a></div>
-    <?= $tabs('about') ?>
+    $v = content_page($sub) ?? [];
+    // the editor takes HTML; a legal page starts from the text visitors see now
+    foreach (array_keys(LANGS) as $l) $v["body_$l"] = content_html($legal ? content_body($sub, $l) : (string)($v["body_$l"] ?? ''));
+    layout(t('Site pages'), function () use ($v, $sub, $legal, $tabs, $langFields) { ?>
+    <div class="card-h"><div><h2 style="margin:0"><?= t('Site pages') ?></h2><span class="muted"><?= $legal ? t('Select text to change its size or style. A language left empty shows the standard text.') : t('Select text to change its size or style. If one language is left empty, visitors see the other one.') ?></span></div><a class="btn" href="/<?= $sub ?>" target="_blank" rel="noopener"><?= ico('eye', 16) ?> <?= t('View page') ?></a></div>
+    <?= $tabs($sub) ?>
     <form method="post" class="card"><?= csrf_field() ?>
       <?php $langFields($v, t('Page name'), t('Text'), 14, 60); ?>
       <p class="muted sm"><?= t('The name is shown in the footer, in the breadcrumbs and as the page heading. Leave it empty to use the standard name.') ?></p>

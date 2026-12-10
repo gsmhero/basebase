@@ -238,7 +238,7 @@ input[type=checkbox],input[type=radio]{width:auto}
 .seg input:checked+span{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-d)}
 .wallet-n{font:700 38px var(--fd);letter-spacing:-.03em}
 .foot{margin-top:80px;background:var(--night);color:#c3c7d3;padding:50px 0 24px}
-.foot .logo{color:#8a8f9c}.foot-in{display:grid;grid-template-columns:2fr 1fr 1fr;gap:30px}
+.foot .logo{color:#8a8f9c}.foot-in{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:30px}
 .foot a{display:block;padding:4px 0;color:#c3c7d3}.foot a:hover{color:#f1d28b}.foot b{display:block;color:#fff;margin-bottom:8px}
 .foot .copy{margin-top:30px;padding-top:18px;border-top:1px solid #272b36;font-size:13px;color:#7b8190}
 

@@ -921,4 +921,9 @@ return [
     'Your questions appear on the FAQ page after the standard ones.' => 'Ваши вопросы показываются на странице «Вопросы и ответы» после стандартных.',
     'Fill in a question and an answer in at least one language.' => 'Заполните вопрос и ответ хотя бы на одном языке.',
     '{n} question' => ['{n} вопрос', '{n} вопроса', '{n} вопросов'],
+    'Disclaimer' => 'Отказ от ответственности',
+    'Privacy policy' => 'Политика конфиденциальности',
+    'Cookies' => 'Файлы cookie',
+    'Information' => 'Информация',
+    'Select text to change its size or style. A language left empty shows the standard text.' => 'Выделите текст, чтобы изменить размер или стиль. Для незаполненного языка показывается стандартный текст.',
 ];
