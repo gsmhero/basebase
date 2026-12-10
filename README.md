@@ -16,3 +16,8 @@ Secrets: DB_HOST DB_NAME DB_USER DB_PASS · FTP_HOST FTP_USER FTP_PASS FTP_PATH 
 ## Product import (cabinet → My products → Import)
 Sellers upload an `.xlsx` / `.csv` export (OZON, Wildberries, Yandex Market or any table), map the columns in the Fields Converter, check the preview and import. Products are matched by SKU (Article), so re-importing updates instead of duplicating. Mappings can be saved as templates per seller (`import_templates`).
 Code: `src/import/` (`SheetReader` dependency-free xlsx/csv reader, `ImportKit` shared header detection / mapping / templates, `catalog.php` field rules, `BbImport` validation + DB writes), page `src/pages/cabinet/import.php`. Working files live in `storage/import/` (removed after 2 days). Tests: `php tests/import-test.php`.
+
+## Temporary: testing mode "Shipped counts as Delivered"
+For testing money movement between wallets. Switch: Users manager (administrator) → *Testing mode*; stored as `settings.test_shipped_as_delivered` (`1` = on, anything else or missing = off, the default).
+While on, moving an item to Shipped credits the wallets like Delivered, paid or not. Items already Shipped are not credited. Credits made this way have notes starting with `[test]` and stay after switching off.
+Code: `src/finance.php` (marked TEMPORARY), the card in `src/pages/admin/users.php`. Test: `php tests/shipped-as-delivered-test.php`.

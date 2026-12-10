@@ -11,6 +11,10 @@ if (is_post()) {
         $c = max(0, min(100, round((float)str_replace(',', '.', (string)($_POST['pct'] ?? 10)), 2)));
         q('INSERT INTO settings (k, v) VALUES ("platform_commission", ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [(string)$c]);
         flash(t('Platform commission set to {pct}%.', ['pct' => $c]));
+    } elseif ($do === 'test-mode') {   // TEMPORARY, see src/finance.php
+        $on = ($_POST['on'] ?? '') === '1';
+        q('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [TEST_SETTING, $on ? '1' : '0']);
+        flash($on ? t('Testing mode is on: Shipped counts as Delivered.') : t('Testing mode is off.'));
     } elseif ($do === 'vendor-status' && in_array($_POST['status'] ?? '', ['active', 'suspended'], true)) {
         q('UPDATE vendors SET status = ? WHERE user_id = ?', [$_POST['status'], $id]); flash(t('Shop status updated.'));
     } elseif ($do === 'delete' && $id !== (int)$u['id']) {
@@ -44,6 +48,9 @@ layout(t('Users manager'), function () use ($users, $pay, $u, $demo, $roles, $f,
   <form method="post" action="/admin/seed" data-confirm="<?= e($demo ? t('Remove all demo data?') : t('Create demo suppliers, bloggers and products?')) ?>"><?= csrf_field() ?><input type="hidden" name="do" value="<?= $demo ? 'clear' : 'load' ?>"><button class="btn <?= $demo ? 'danger' : 'gold' ?>"><?= $demo ? t('Remove demo data') : t('Load demo data') ?></button></form></div>
 <section class="card"><div class="card-h"><div><h3><?= t('Platform commission') ?></h3><span class="muted sm"><?= t('Share of the margin (Price − Promo price) kept by the platform when a blogger sells a product. Admin wallet:') ?> <b><?= money(wallet_balance(admin_user_id())) ?></b></span></div>
   <form method="post" class="share-box" style="flex:none"><?= csrf_field() ?><input type="hidden" name="do" value="commission"><input name="pct" type="number" min="0" max="100" step="0.5" value="<?= e(platform_pct()) ?>" style="width:90px"><span>%</span><button class="btn dark sm"><?= t('Save') ?></button></form></div></section>
+<?php $test = shipped_counts_as_delivered(); /* TEMPORARY, see src/finance.php */ ?>
+<section class="card"><div class="card-h"><div><h3><?= t('Testing mode: Shipped counts as Delivered') ?> <span class="badge <?= $test ? 'warn' : 'mute' ?>"><?= $test ? t('On') : t('Off') ?></span></h3><span class="muted sm"><?= t('Temporary. While it is on, an item moved to Shipped credits the wallets as if it were Delivered, even if the order is not paid. Items that are already Shipped are not credited. Money credited this way stays in the wallets after you switch it off.') ?></span></div>
+  <form method="post" style="flex:none"><?= csrf_field() ?><input type="hidden" name="do" value="test-mode"><input type="hidden" name="on" value="<?= $test ? '0' : '1' ?>"><button class="btn sm <?= $test ? 'danger' : 'dark' ?>"><?= $test ? t('Switch off') : t('Switch on') ?></button></form></div></section>
 <?php if ($pay): ?><section class="card"><h3><?= t('Pending withdrawals') ?></h3><table class="tbl"><tbody><?php foreach ($pay as $w): ?><tr><td><b><?= e($w['name'] ?: $w['email']) ?></b><div class="muted sm"><?= e($w['note']) ?> · <?= ago($w['created_at']) ?></div></td><td class="num"><b><?= money(-$w['amount']) ?></b></td><td class="right">
   <form method="post" style="display:inline"><?= csrf_field() ?><input type="hidden" name="do" value="payout"><input type="hidden" name="id" value="<?= $w['id'] ?>"><button name="res" value="done" class="btn sm dark"><?= t('Mark paid') ?></button> <button name="res" value="rejected" class="btn sm danger"><?= t('Reject') ?></button></form></td></tr><?php endforeach; ?></tbody></table></section><?php endif; ?>
 <div class="tabs"><?php foreach (array_merge(['all' => t('All')], array_combine($roles, array_map('role_label', $roles)), ['staff' => t('Staff')]) as $k => $l): ?><a class="<?= $f === $k ? 'on' : '' ?>" href="<?= e($link(['role' => $k])) ?>"><?= e($l) ?> <span class="muted sm"><?= $k === 'all' ? $totalUsers : (int)($counts[$k] ?? 0) ?></span></a><?php endforeach; ?></div>

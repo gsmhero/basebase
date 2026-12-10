@@ -115,6 +115,7 @@ All percentages are of the **margin = price − promo price** per unit.
 * With a Blogger: `blogger = margin − platform total`. Without: the seller keeps `margin − platform total`.
 * With an Agent: `agency fee = margin × Agency fee %`, capped at the platform total. It is **part of** the platform total (never added on top): `Basebase part = platform total − agency fee`. Seller and blogger receive the same amounts as without an agent.
 * Wallet legs on `Delivered` (refs `oi{id}:s` seller, `:r` blogger, `:g` agent, `:a` Basebase). `Returned` reverses all of them.
+* **Temporary testing mode** (off by default; Basebase administrator): while on, a change to `shipped` makes the same wallet legs as `delivered` (notes start with `[test]`) and the order can become `done`. The item status stays `shipped`; a later `delivered` does not credit again.
 
 ## 7. Open points (to decide before building the API)
 

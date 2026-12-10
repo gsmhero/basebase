@@ -5,8 +5,18 @@ declare(strict_types=1);
 
 const ITEM_STATUSES = ['pending' => 'Pending', 'prepare' => 'Prepare', 'shipped' => 'Shipped', 'on_delivery' => 'On delivery', 'delivered' => 'Delivered', 'archived' => 'Archived', 'returned' => 'Returned'];
 
-/** Credits (or, on return, reverses) the wallets of everybody who earns on an order item: seller, blogger, agent, platform. */
-function settle_item(array $it, bool $on): void {
+/* ---------- TEMPORARY, testing period only ----------
+ * While the setting below is '1' (Users manager → Testing mode, administrators), 'shipped' counts as 'delivered':
+ * wallets are credited and the order can become 'done'. The item keeps its status 'shipped'.
+ * Off (the default) is the normal behaviour. */
+const TEST_SETTING = 'test_shipped_as_delivered';
+function shipped_counts_as_delivered(): bool { return setting(TEST_SETTING) === '1'; }
+/** Item statuses that credit the wallets and complete an order. */
+function delivered_statuses(): array { return shipped_counts_as_delivered() ? ['delivered', 'shipped'] : ['delivered']; }
+
+/** Credits (or, on return, reverses) the wallets of everybody who earns on an order item: seller, blogger, agent, platform.
+ *  Safe to repeat: every leg has a unique ref, so it is credited once and reversed once. $mark prefixes the note of a credit. */
+function settle_item(array $it, bool $on, string $mark = ''): void {
     $s = (int)val('SELECT user_id FROM vendors WHERE id = ?', [$it['vendor_id']]);
     $net = round($it['price'] * $it['qty'] - $it['commission'] - $it['reseller_fee'], 2);
     $legs = [['oi' . $it['id'] . ':s', $s, $net, 'sale', tu($s, 'Sale: {title}', ['title' => $it['title']])]];
@@ -17,6 +27,7 @@ function settle_item(array $it, bool $on): void {
     foreach ($legs as [$ref, $uid, $amt, $type, $note]) {
         if (!$uid || $amt <= 0) continue;
         if ($on) {
+            if ($mark !== '') $note = mb_substr($mark . $note, 0, 255);
             $ins = q('INSERT IGNORE INTO wallet_tx (user_id, amount, type, ref, note) VALUES (?,?,?,?,?)', [$uid, $amt, $type, $ref, $note]);
             if ($ins->rowCount()) emit_for_user($uid, 'wallet.credited', ['amount' => $amt, 'type' => $type, 'note' => $note, 'balance' => wallet_balance($uid)]);
         } elseif (val('SELECT 1 FROM wallet_tx WHERE ref = ?', [$ref])) q('INSERT IGNORE INTO wallet_tx (user_id, amount, type, ref, note) VALUES (?,?,?,?,?)', [$uid, -$amt, 'adjust', $ref . ':rev', tu($uid, 'Return: {title}', ['title' => $it['title']])]);
@@ -28,11 +39,13 @@ function apply_item_status(array $it, string $new): void {
     if (!isset(ITEM_STATUSES[$new])) return;
     $oid = (int)$it['order_id'];
     q('UPDATE order_items SET item_status = ? WHERE id = ?', [$new, $it['id']]);
-    if ($new === 'delivered' && $it['item_status'] !== 'delivered') settle_item($it, true);
-    if ($new === 'returned' && $it['item_status'] === 'delivered') settle_item($it, false);
+    $paying = delivered_statuses();
+    if (in_array($new, $paying, true) && $new !== $it['item_status']) settle_item($it, true, $new === 'delivered' ? '' : '[test] ');
+    // Reverses whatever was credited (nothing, if nothing was), so a return also works for items credited in testing mode, even after it is switched off.
+    if ($new === 'returned' && $it['item_status'] !== 'returned') settle_item($it, false);
     $all = array_column(rows('SELECT item_status FROM order_items WHERE order_id = ?', [$oid]), 'item_status');
     $cur = (string)val('SELECT status FROM orders WHERE id = ?', [$oid]);
-    $os = !array_diff($all, ['delivered', 'archived']) ? 'done' : (array_intersect($all, ['shipped', 'on_delivery']) ? 'shipped' : $cur);
+    $os = !array_diff($all, [...$paying, 'archived']) ? 'done' : (array_intersect($all, ['shipped', 'on_delivery']) ? 'shipped' : $cur);
     q('UPDATE orders SET status = ? WHERE id = ?', [$os, $oid]);
     $cu = (int)val('SELECT customer_id FROM orders WHERE id = ?', [$oid]);
     notify($cu, with_lang(lang_of_user($cu), fn() => t('Order {no}: “{title}” is now {status}', ['no' => 'BB-' . (1000 + $oid), 'title' => $it['title'], 'status' => status_label($new)])), '/cabinet/orders/' . $oid);
