@@ -1,12 +1,17 @@
 <?php
-// Site pages: the How-to guides (/howto) and the About us page (/about). Administrator only.
-//   /admin/content            list of guides
-//   /admin/content/new|{id}   add / edit a guide
-//   /admin/content/about      edit About us
+// Site pages: the How-to guides (/howto), the About us page (/about) and extra FAQ items (/faq). Administrator only.
+//   /admin/content                list of guides and the name of the How to page
+//   /admin/content/new|{id}       add / edit a guide
+//   /admin/content/faq            list of FAQ items
+//   /admin/content/faq/new|{id}   add / edit a FAQ item
+//   /admin/content/about          edit About us
 $u = require_role('admin');
 $sub = $seg[2] ?? '';
-$tabs = function (bool $about): string {
-    return '<div class="tabs"><a class="' . ($about ? '' : 'on') . '" href="/admin/content">' . e(t('How to')) . '</a><a class="' . ($about ? 'on' : '') . '" href="/admin/content/about">' . e(t('About us')) . '</a></div>';
+$tabs = function (string $on): string {
+    $html = '';
+    foreach (['howto' => ['', content_name('howto')], 'about' => ['/about', content_name('about')], 'faq' => ['/faq', t('FAQ')]] as $key => [$path, $label])
+        $html .= '<a class="' . ($key === $on ? 'on' : '') . '" href="/admin/content' . $path . '">' . e($label) . '</a>';
+    return '<div class="tabs">' . $html . '</div>';
 };
 /** The formatting buttons above a text field; public/assets/app.js shows them and turns the field into an editor. */
 $toolbar = function (): string {
@@ -20,11 +25,11 @@ $toolbar = function (): string {
         . '</div>';
 };
 /** Title and text inputs for each language. */
-$langFields = function (array $v, bool $required) use ($toolbar) {
+$langFields = function (array $v, string $titleLabel, string $textLabel, int $rows, int $max = 255) use ($toolbar) {
     foreach (LANGS as $l => $name): ?>
     <h3 style="margin:<?= $l === 'ru' ? '0' : '22px' ?> 0 12px"><?= e($name) ?></h3>
-    <?= field(t('Title'), "title_$l", $v["title_$l"] ?? '', 'text', 'maxlength="255" lang="' . $l . '"') ?>
-    <div class="fld" data-rich><span><?= t('Text') ?></span><?= $toolbar() ?><textarea name="body_<?= $l ?>" rows="<?= $required ? 10 : 14 ?>" lang="<?= $l ?>" aria-label="<?= e(t('Text') . ' — ' . $name) ?>"><?= e($v["body_$l"] ?? '') ?></textarea></div>
+    <?= field($titleLabel, "title_$l", $v["title_$l"] ?? '', 'text', 'maxlength="' . $max . '" lang="' . $l . '"') ?>
+    <div class="fld" data-rich><span><?= e($textLabel) ?></span><?= $toolbar() ?><textarea name="body_<?= $l ?>" rows="<?= $rows ?>" lang="<?= $l ?>" aria-label="<?= e($textLabel . ' — ' . $name) ?>"><?= e($v["body_$l"] ?? '') ?></textarea></div>
     <?php endforeach;
 };
 
@@ -36,56 +41,73 @@ if ($sub === 'about') {
         flash(t('Page saved.'));
         redirect('/admin/content/about');
     }
-    $v = content_about() ?? [];
+    $v = content_page('about') ?? [];
     foreach (array_keys(LANGS) as $l) $v["body_$l"] = content_html((string)($v["body_$l"] ?? ''));   // the editor takes HTML
     layout(t('Site pages'), function () use ($v, $tabs, $langFields) { ?>
     <div class="card-h"><div><h2 style="margin:0"><?= t('Site pages') ?></h2><span class="muted"><?= t('Select text to change its size or style. If one language is left empty, visitors see the other one.') ?></span></div><a class="btn" href="/about" target="_blank" rel="noopener"><?= ico('eye', 16) ?> <?= t('View page') ?></a></div>
-    <?= $tabs(true) ?>
+    <?= $tabs('about') ?>
     <form method="post" class="card"><?= csrf_field() ?>
-      <?php $langFields($v, false); ?>
-      <p class="muted sm"><?= t('Leave the title empty to use “About us”.') ?></p>
+      <?php $langFields($v, t('Page name'), t('Text'), 14, 60); ?>
+      <p class="muted sm"><?= t('The name is shown in the footer, in the breadcrumbs and as the page heading. Leave it empty to use the standard name.') ?></p>
       <button class="btn gold lg"><?= t('Save') ?></button>
     </form>
     <?php }, ['cabinet' => true]);
     exit;
 }
 
-/* ---------- list of guides ---------- */
-if ($sub === '') {
+/* ---------- guides or FAQ items ---------- */
+$faq = $sub === 'faq';
+$section = $faq ? 'faq' : 'howto';
+$base = $faq ? '/admin/content/faq' : '/admin/content';
+$view = $faq ? '/faq' : '/howto';
+$which = $faq ? (string)($seg[3] ?? '') : $sub;   // '' list, 'new' or an id
+
+if ($which === '') {
     if (is_post()) {
         csrf_check();
-        if (($_POST['do'] ?? '') === 'delete') { content_delete_howto((int)($_POST['id'] ?? 0)); flash(t('Guide deleted.')); }
-        redirect('/admin/content');
+        if (($_POST['do'] ?? '') === 'delete') { content_delete_item($section, (int)($_POST['id'] ?? 0)); flash($faq ? t('Question deleted.') : t('Guide deleted.')); }
+        elseif (!$faq && ($_POST['do'] ?? '') === 'name') { content_save_howto_name($_POST); flash(t('Page saved.')); }
+        redirect($base);
     }
-    $list = content_howtos(true);
-    layout(t('Site pages'), function () use ($list, $tabs) { ?>
-    <div class="card-h"><div><h2 style="margin:0"><?= t('Site pages') ?></h2><span class="muted"><?= e(tn('{n} guide', '{n} guides', count($list))) ?></span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/howto" target="_blank" rel="noopener"><?= ico('eye', 16) ?> <?= t('View page') ?></a><a class="btn gold" href="/admin/content/new"><?= ico('plus', 16) ?> <?= t('New guide') ?></a></div></div>
-    <?= $tabs(false) ?>
-    <?php if ($list): ?><section class="card scroll"><table class="tbl"><thead><tr><th class="num"><?= t('Order') ?></th><th><?= t('Title') ?></th><th><?= t('Status') ?></th><th></th></tr></thead><tbody>
-      <?php foreach ($list as $g): ?><tr><td class="num"><?= (int)$g['position'] ?></td><td><a class="link" href="/admin/content/<?= (int)$g['id'] ?>"><b><?= e(mb_strimwidth(content_text($g, 'title'), 0, 70, '…')) ?></b></a></td><td><?= $g['status'] === 'published' ? '<span class="badge ok">' . e(status_label('published')) . '</span>' : badge('draft') ?></td>
-        <td class="right" style="white-space:nowrap"><a class="icon-btn" style="display:inline-grid;vertical-align:middle" href="/admin/content/<?= (int)$g['id'] ?>" title="<?= e(t('Edit')) ?>"><?= ico('edit', 18) ?></a>
-          <form method="post" data-confirm="<?= e(t('Delete this guide?')) ?>" style="display:inline-block;vertical-align:middle"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$g['id'] ?>"><button class="icon-btn" title="<?= e(t('Delete')) ?>"><?= ico('trash', 18) ?></button></form></td></tr><?php endforeach; ?></tbody></table></section>
-    <?php else: ?><div class="card empty"><h2><?= t('No guides yet') ?></h2><p><?= t('Write the first “How to” guide. Visitors find it on the How to page.') ?></p><a class="btn gold" href="/admin/content/new"><?= t('New guide') ?></a></div><?php endif; ?>
+    $list = content_items($section, true);
+    $names = $faq ? [] : (content_page('howto') ?? []);
+    layout(t('Site pages'), function () use ($list, $names, $tabs, $faq, $section, $base, $view) { ?>
+    <div class="card-h"><div><h2 style="margin:0"><?= t('Site pages') ?></h2><span class="muted"><?= e($faq ? tn('{n} question', '{n} questions', count($list)) : tn('{n} guide', '{n} guides', count($list))) ?></span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="<?= $view ?>" target="_blank" rel="noopener"><?= ico('eye', 16) ?> <?= t('View page') ?></a><a class="btn gold" href="<?= $base ?>/new"><?= ico('plus', 16) ?> <?= $faq ? t('New question') : t('New guide') ?></a></div></div>
+    <?= $tabs($section) ?>
+    <?php if ($faq): ?><p class="muted"><?= t('Your questions appear on the FAQ page after the standard ones.') ?></p><?php endif; ?>
+    <?php if ($list): ?><section class="card scroll"><table class="tbl"><thead><tr><th class="num"><?= t('Order') ?></th><th><?= $faq ? t('Question') : t('Title') ?></th><th><?= t('Status') ?></th><th></th></tr></thead><tbody>
+      <?php foreach ($list as $g): $url = $base . '/' . (int)$g['id']; ?><tr><td class="num"><?= (int)$g['position'] ?></td><td><a class="link" href="<?= $url ?>"><b><?= e(mb_strimwidth(content_text($g, 'title'), 0, 70, '…')) ?></b></a></td><td><?= $g['status'] === 'published' ? '<span class="badge ok">' . e(status_label('published')) . '</span>' : badge('draft') ?></td>
+        <td class="right" style="white-space:nowrap"><a class="icon-btn" style="display:inline-grid;vertical-align:middle" href="<?= $url ?>" title="<?= e(t('Edit')) ?>"><?= ico('edit', 18) ?></a>
+          <form method="post" data-confirm="<?= e($faq ? t('Delete this question?') : t('Delete this guide?')) ?>" style="display:inline-block;vertical-align:middle"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$g['id'] ?>"><button class="icon-btn" title="<?= e(t('Delete')) ?>"><?= ico('trash', 18) ?></button></form></td></tr><?php endforeach; ?></tbody></table></section>
+    <?php elseif ($faq): ?><div class="card empty"><h2><?= t('No questions of your own yet') ?></h2><a class="btn gold" href="<?= $base ?>/new"><?= t('New question') ?></a></div>
+    <?php else: ?><div class="card empty"><h2><?= t('No guides yet') ?></h2><p><?= t('Write the first “How to” guide. Visitors find it on the How to page.') ?></p><a class="btn gold" href="<?= $base ?>/new"><?= t('New guide') ?></a></div><?php endif; ?>
+    <?php if (!$faq): ?><form method="post" class="card" style="margin-top:22px"><?= csrf_field() ?><input type="hidden" name="do" value="name">
+      <h3><?= t('Page name') ?></h3>
+      <?php foreach (LANGS as $l => $lang): ?><?= field($lang, "title_$l", $names["title_$l"] ?? '', 'text', 'maxlength="60" lang="' . $l . '"') ?><?php endforeach; ?>
+      <p class="muted sm"><?= t('The name is shown in the footer, in the breadcrumbs and as the page heading. Leave it empty to use the standard name.') ?></p>
+      <button class="btn gold"><?= t('Save') ?></button>
+    </form><?php endif; ?>
     <?php }, ['cabinet' => true]);
     exit;
 }
 
-/* ---------- add / edit a guide ---------- */
-$guide = $sub === 'new' ? null : content_howto((int)$sub);
-if ($sub !== 'new' && !$guide) { flash(t('Guide not found.'), 'warn'); redirect('/admin/content'); }
+/* ---------- add / edit ---------- */
+$item = $which === 'new' ? null : content_item($section, (int)$which);
+if ($which !== 'new' && !$item) { flash($faq ? t('Question not found.') : t('Guide not found.'), 'warn'); redirect($base); }
 if (is_post()) {
     csrf_check();
-    [, $error] = content_save_howto((int)($guide['id'] ?? 0), $_POST);
-    if ($error === null) { flash(t('Guide saved.')); redirect('/admin/content'); }
+    [, $error] = content_save_item($section, (int)($item['id'] ?? 0), $_POST);
+    if ($error === null) { flash($faq ? t('Question saved.') : t('Guide saved.')); redirect($base); }
     flash($error, 'bad');   // the form below keeps what was typed
 }
-$v = (is_post() ? content_input($_POST) + $_POST : $guide) ?? ['position' => count(content_howtos(true)) + 1];
+$v = (is_post() ? content_input($_POST) + $_POST : $item) ?? ['position' => count(content_items($section, true)) + 1];
 foreach (array_keys(LANGS) as $l) $v["body_$l"] = content_html((string)($v["body_$l"] ?? ''));
+$heading = $faq ? ($item ? t('Edit question') : t('New question')) : ($item ? t('Edit guide') : t('New guide'));
 
-layout($guide ? t('Edit guide') : t('New guide'), function () use ($guide, $v, $langFields) { ?>
-<div class="card-h"><div><div class="crumbs" style="margin:0"><a href="/admin/content"><?= t('Site pages') ?></a> /</div><h2 style="margin:0"><?= $guide ? t('Edit guide') : t('New guide') ?></h2></div></div>
+layout($heading, function () use ($heading, $v, $langFields, $faq, $base) { ?>
+<div class="card-h"><div><div class="crumbs" style="margin:0"><a href="<?= $base ?>"><?= t('Site pages') ?></a> /</div><h2 style="margin:0"><?= e($heading) ?></h2></div></div>
 <form method="post" class="dash-grid"><?= csrf_field() ?>
-  <section class="card span-8"><?php $langFields($v, true); ?></section>
+  <section class="card span-8"><?php $langFields($v, $faq ? t('Question') : t('Title'), $faq ? t('Answer') : t('Text'), 10); ?></section>
   <section class="span-4" style="display:grid;gap:22px;align-content:start">
     <div class="card"><h3><?= t('Publishing') ?></h3>
       <label class="fld"><span><?= t('Status') ?></span><select name="status"><option value="published"><?= t('Published') ?></option><option value="draft" <?= ($v['status'] ?? '') === 'draft' ? 'selected' : '' ?>><?= t('Draft — only you') ?></option></select></label>

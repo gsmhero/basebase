@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 /*
- * Texts written by the administrator (table content_pages): How-to guides and the About us page.
+ * Texts written by the administrator (table content_pages): How-to guides, extra FAQ items, the About us page and the
+ * names of the How to and About us pages. Rows without a slug are list items (section howto or faq).
  * Each text has a Russian and an English version; a visitor gets their language, or the other one when it is empty.
  * Bodies are formatted text (sizes and styles) cut down to the few tags content_sanitize() writes; older ones are plain
  * text with line breaks. Show a body only through content_html(). Edited in src/pages/admin/content.php.
@@ -97,12 +98,20 @@ function content_text(?array $row, string $field, ?string $lang = null): string 
     return '';
 }
 
-/** How-to guides in the order set by the administrator. Visitors get the published ones only. */
-function content_howtos(bool $withDrafts = false): array {
-    return rows('SELECT * FROM content_pages WHERE slug IS NULL' . ($withDrafts ? '' : " AND status = 'published'") . ' ORDER BY position, id');
+/** The items of a section in the order set by the administrator. Visitors get the published ones only. */
+function content_items(string $section, bool $withDrafts = false): array {
+    return rows('SELECT * FROM content_pages WHERE slug IS NULL AND section = ?' . ($withDrafts ? '' : " AND status = 'published'") . ' ORDER BY position, id', [$section]);
 }
-function content_howto(int $id): ?array { return row('SELECT * FROM content_pages WHERE id = ? AND slug IS NULL', [$id]); }
-function content_about(): ?array { return row("SELECT * FROM content_pages WHERE slug = 'about'"); }
+function content_item(string $section, int $id): ?array { return row('SELECT * FROM content_pages WHERE id = ? AND slug IS NULL AND section = ?', [$id, $section]); }
+/** The row of a page: 'about' (name and text) or 'howto' (name only). */
+function content_page(string $slug): ?array { return row('SELECT * FROM content_pages WHERE slug = ?', [$slug]); }
+
+/** The name of the How to or About us page in the visitor's language: the administrator's, or the standard one. */
+function content_name(string $slug): string {
+    try { $own = trim((string)(content_page($slug)['title_' . current_lang()] ?? '')); }
+    catch (Throwable $e) { $own = ''; }   // the footer must not break an error page
+    return $own !== '' ? $own : ($slug === 'about' ? t('About us') : t('How to'));
+}
 
 /** The four text fields from a submitted form. */
 function content_input(array $in): array {
@@ -116,22 +125,31 @@ function content_input(array $in): array {
     return $out;
 }
 
-/** Adds ($id = 0) or updates a guide. Returns [id, null] or [0, message]. */
-function content_save_howto(int $id, array $in): array {
+/** Adds ($id = 0) or updates a guide or a FAQ item. Returns [id, null] or [0, message]. */
+function content_save_item(string $section, int $id, array $in): array {
+    $faq = $section === 'faq';
     $v = content_input($in);
-    if ($id && !content_howto($id)) return [0, t('Guide not found.')];
-    if (content_text($v, 'title') === '' || content_text($v, 'body') === '') return [0, t('Fill in a title and a text in at least one language.')];
+    if ($id && !content_item($section, $id)) return [0, $faq ? t('Question not found.') : t('Guide not found.')];
+    if (content_text($v, 'title') === '' || content_text($v, 'body') === '') return [0, $faq ? t('Fill in a question and an answer in at least one language.') : t('Fill in a title and a text in at least one language.')];
     $p = [$v['title_ru'], $v['title_en'], $v['body_ru'], $v['body_en'], max(0, min(9999, (int)($in['position'] ?? 0))), ($in['status'] ?? '') === 'draft' ? 'draft' : 'published'];
     if ($id) q('UPDATE content_pages SET title_ru = ?, title_en = ?, body_ru = ?, body_en = ?, position = ?, status = ? WHERE id = ? AND slug IS NULL', [...$p, $id]);
-    else { q('INSERT INTO content_pages (title_ru, title_en, body_ru, body_en, position, status) VALUES (?,?,?,?,?,?)', $p); $id = (int)db()->lastInsertId(); }
+    else { q('INSERT INTO content_pages (title_ru, title_en, body_ru, body_en, position, status, section) VALUES (?,?,?,?,?,?,?)', [...$p, $section]); $id = (int)db()->lastInsertId(); }
     return [$id, null];
 }
-function content_delete_howto(int $id): void { q('DELETE FROM content_pages WHERE id = ? AND slug IS NULL', [$id]); }
+function content_delete_item(string $section, int $id): void { q('DELETE FROM content_pages WHERE id = ? AND slug IS NULL AND section = ?', [$id, $section]); }
 
 /** Saves the About us page. Empty fields are allowed: an empty page shows the built-in short description. */
 function content_save_about(array $in): void {
     $v = content_input($in);
     $p = [$v['title_ru'], $v['title_en'], $v['body_ru'], $v['body_en']];
-    if (content_about()) q("UPDATE content_pages SET title_ru = ?, title_en = ?, body_ru = ?, body_en = ? WHERE slug = 'about'", $p);
+    if (content_page('about')) q("UPDATE content_pages SET title_ru = ?, title_en = ?, body_ru = ?, body_en = ? WHERE slug = 'about'", $p);
     else q("INSERT INTO content_pages (slug, title_ru, title_en, body_ru, body_en) VALUES ('about',?,?,?,?)", $p);
+}
+
+/** Saves the name of the How to page; empty means the standard name. */
+function content_save_howto_name(array $in): void {
+    $v = content_input($in);
+    $p = [mb_substr($v['title_ru'], 0, 60), mb_substr($v['title_en'], 0, 60)];
+    if (content_page('howto')) q("UPDATE content_pages SET title_ru = ?, title_en = ?, body_ru = '', body_en = '' WHERE slug = 'howto'", $p);
+    else q("INSERT INTO content_pages (slug, title_ru, title_en, body_ru, body_en) VALUES ('howto',?,?,'','')", $p);
 }

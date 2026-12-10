@@ -36,6 +36,7 @@ foreach ([
     'CREATE TABLE cart_items (user_id INT, qty INT)',
     'CREATE TABLE wishlist (user_id INT, product_id INT)',
     "CREATE TABLE content_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, title_ru TEXT NOT NULL DEFAULT '', title_en TEXT NOT NULL DEFAULT '', body_ru TEXT NOT NULL, body_en TEXT NOT NULL, position INT NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'published')",
+    trim(preg_replace('~^--.*$~m', '', file_get_contents(ROOT . '/database/migrations/015_content_sections.sql')), " \r\n;"),
     "INSERT INTO users (id, email, name, role) VALUES (1, 'a@x', 'Admin', 'admin'), (2, 'v@x', 'Seller', 'vendor'), (3, 'c@x', 'Buyer', 'customer'), (4, 'g@x', 'Agent', 'agent'), (5, 's@x', 'Supp', 'supplier')",
     "INSERT INTO users (id, email, name, role, owner_id, perms) VALUES (6, 't@x', 'Admin staff', 'customer', 1, 'blog')",
 ] as $sql) q($sql);
@@ -68,12 +69,12 @@ ok($s === 419 && $count() === 0, 'a form without the right token is refused');
 
 /* ---------- add and edit ---------- */
 web('admin/content.php', 1, '/admin/content/new', $guide);
-$g = content_howtos()[0] ?? [];
+$g = content_items('howto')[0] ?? [];
 ok($count() === 1 && $g['title_en'] === 'How to collect' && (int)$g['position'] === 2, 'admin adds a guide');
 ok(($g['body_ru'] ?? '') === "Откройте каталог.\nНажмите кнопку.", 'line breaks are normalised');
 $id = (int)($g['id'] ?? 0);
 web('admin/content.php', 1, "/admin/content/$id", ['title_en' => 'How to collect products'] + $guide);
-ok($count() === 1 && content_howto($id)['title_en'] === 'How to collect products', 'admin edits a guide');
+ok($count() === 1 && content_item('howto', $id)['title_en'] === 'How to collect products', 'admin edits a guide');
 [, $html] = web('admin/content.php', 1, "/admin/content/$id");
 ok(str_contains($html, 'value="How to collect products"') && str_contains($html, 'Откройте каталог.'), 'the edit form is filled in');
 ok(str_contains($html, 'class="rich-bar"') && str_contains($html, '&lt;p&gt;Откройте каталог.&lt;br&gt;'), 'the editor gets the formatting buttons and the old plain text as paragraphs');
@@ -81,8 +82,8 @@ ok(str_contains($html, 'class="rich-bar"') && str_contains($html, '&lt;p&gt;От
 ok($count() === 1 && str_contains($html, 'value="Только заголовок"'), 'a guide without a text is not saved and the typed title stays in the form');
 web('admin/content.php', 1, '/admin/content/new', ['title_ru' => 'Черновик', 'status' => 'draft', 'position' => '1'] + $guide);
 web('admin/content.php', 1, '/admin/content/new', ['title_ru' => '', 'body_ru' => '', 'title_en' => 'English only <script>', 'position' => '3'] + $guide);
-ok($count() === 3 && count(content_howtos()) === 2, 'drafts are not in the public list');
-ok(array_column(content_howtos(true), 'position') == [1, 2, 3], 'guides are in the order set by the admin');
+ok($count() === 3 && count(content_items('howto')) === 2, 'drafts are not in the public list');
+ok(array_column(content_items('howto', true), 'position') == [1, 2, 3], 'guides are in the order set by the admin');
 
 /* ---------- what visitors see ---------- */
 [$s, $html] = web('howto.php', 0, '/howto');
@@ -90,7 +91,7 @@ ok($s === 200 && str_contains($html, 'Как собрать товар') && !str
 ok(str_contains($html, 'English only &lt;script&gt;') && !str_contains($html, 'only <script>'), 'English is shown when Russian is empty, and escaped');
 ok(str_contains($html, 'href="/about">О нас</a>') && str_contains($html, 'href="/howto">Инструкции</a>'), 'the footer links to About us and How to');
 ok(!str_contains($html, '/admin/content'), 'no edit button for visitors');
-ok(content_text(content_howto($id), 'title', 'en') === 'How to collect products', 'English visitors get English');
+ok(content_text(content_item('howto', $id), 'title', 'en') === 'How to collect products', 'English visitors get English');
 
 [$s, $html] = web('about.php', 0, '/about');
 ok($s === 200 && str_contains($html, '<h1>О нас</h1>') && str_contains($html, 'Маркетплейс'), 'About us has a built-in text until it is written');
@@ -99,8 +100,8 @@ web('admin/content.php', 1, '/admin/content/about', ['_t' => 'tok', 'title_ru' =
 ok((int)val("SELECT COUNT(*) FROM content_pages WHERE slug = 'about'") === 1, 'About us is one page, updated in place');
 [, $html] = web('about.php', 0, '/about');
 ok(str_contains($html, '<h1>Наша команда</h1>') && str_contains($html, '<p>Мы &lt;b&gt;базабаза&lt;/b&gt;</p>'), 'visitor sees the admin text; plain text stays escaped');
-ok(content_text(content_about(), 'body', 'en') === 'We are basebase' && content_text(content_about(), 'title', 'en') === 'Наша команда', 'language fallback on About us');
-ok(count(content_howtos(true)) === 3 && content_howto((int)content_about()['id']) === null, 'About us is not one of the guides');
+ok(content_text(content_page('about'), 'body', 'en') === 'We are basebase' && content_text(content_page('about'), 'title', 'en') === 'Наша команда', 'language fallback on About us');
+ok(count(content_items('howto', true)) === 3 && content_item('howto', (int)content_page('about')['id']) === null, 'About us is not one of the guides');
 
 /* ---------- formatted text ---------- */
 $rich = '<h2>T</h2><p><strong>a</strong> <em>b</em> <u>c</u> <s>d</s></p><ul><li>x</li></ul><ol><li><span class="fs-xl">y</span></li></ol>';
@@ -120,13 +121,46 @@ ok($count() === $before, 'a guide with an empty editor is not saved');
 web('admin/content.php', 1, '/admin/content/about', ['_t' => 'tok', 'rich' => '1', 'title_ru' => '', 'body_ru' => '<h2>Кто мы</h2><p><font size="6">Мы</font><img src=x onerror=a()></p>', 'title_en' => '', 'body_en' => '<p><br></p>']);
 [, $html] = web('about.php', 0, '/about');
 ok(str_contains($html, '<h2>Кто мы</h2><p><span class="fs-xl">Мы</span></p>') && !str_contains($html, 'onerror'), 'visitor sees the formatting and nothing else');
-ok(content_about()['body_en'] === '' && str_contains($html, 'content="Кто мы Мы"'), 'empty language stays empty; the description is plain text');
+ok(content_page('about')['body_en'] === '' && str_contains($html, 'content="Кто мы Мы"'), 'empty language stays empty; the description is plain text');
+
+/* ---------- page names ---------- */
+web('admin/content.php', 1, '/admin/content', ['_t' => 'tok', 'do' => 'name', 'title_ru' => 'Помощь <b>', 'title_en' => '']);
+[, $html] = web('howto.php', 0, '/howto');
+ok(str_contains($html, '<h1>Помощь &lt;b&gt;</h1>') && str_contains($html, 'href="/howto">Помощь &lt;b&gt;</a>'), 'the How to page and footer use the new name, escaped');
+ok(content_name('howto') !== 'How to' && count(content_items('howto', true)) === 3, 'the name row is not a guide');
+web('admin/content.php', 1, '/admin/content', ['_t' => 'tok', 'do' => 'name', 'title_ru' => '', 'title_en' => '']);
+[, $html] = web('howto.php', 0, '/howto');
+ok(str_contains($html, '<h1>Инструкции</h1>'), 'an empty name gives the standard one back');
+web('admin/content.php', 1, '/admin/content/about', ['_t' => 'tok', 'rich' => '1', 'title_ru' => 'О проекте', 'body_ru' => '<p>Текст</p>', 'title_en' => '', 'body_en' => '']);
+[, $html] = web('howto.php', 0, '/howto');
+ok(str_contains($html, 'href="/about">О проекте</a>'), 'the footer uses the About us name');
+foreach ([0, 2] as $uid) web('admin/content.php', $uid, '/admin/content', ['_t' => 'tok', 'do' => 'name', 'title_ru' => 'Взлом']);
+ok(!str_contains((string)(content_page('howto')['title_ru'] ?? ''), 'Взлом'), 'only an administrator can rename');
+
+/* ---------- FAQ items ---------- */
+$item = ['_t' => 'tok', 'rich' => '1', 'title_ru' => 'Есть ли доставка?', 'body_ru' => '<p><b>Да</b><img src=x onerror=a()></p>', 'title_en' => '', 'body_en' => '', 'position' => '1', 'status' => 'published'];
+foreach ([0, 2, 3, 6] as $uid) web('admin/content.php', $uid, '/admin/content/faq/new', $item);
+ok(content_items('faq', true) === [], 'only an administrator can add questions');
+web('admin/content.php', 1, '/admin/content/faq/new', $item);
+web('admin/content.php', 1, '/admin/content/faq/new', ['title_ru' => 'Скрытый вопрос', 'status' => 'draft'] + $item);
+$qid = (int)(content_items('faq')[0]['id'] ?? 0);
+ok($qid > 0 && count(content_items('faq', true)) === 2 && count(content_items('howto', true)) === 3, 'questions are kept apart from guides');
+[$s, $html] = web('faq.php', 0, '/faq');
+ok($s === 200 && str_contains($html, 'Что такое basebase') && str_contains($html, 'Есть ли доставка?') && str_contains($html, '<strong>Да</strong>') && !str_contains($html, 'onerror') && !str_contains($html, 'Скрытый'), 'visitors see the standard questions and the published own ones');
+[, $html] = web('howto.php', 0, '/howto');
+ok(!str_contains($html, 'Есть ли доставка?'), 'questions are not on the How to page');
+web('admin/content.php', 1, "/admin/content/faq/$qid", ['title_ru' => 'Как доставляете?'] + $item);
+ok(content_item('faq', $qid)['title_ru'] === 'Как доставляете?', 'admin edits a question');
+web('admin/content.php', 1, '/admin/content', ['_t' => 'tok', 'do' => 'delete', 'id' => (string)$qid]);
+ok(content_item('faq', $qid) !== null, 'the guide delete button cannot remove a question');
+web('admin/content.php', 1, '/admin/content/faq', ['_t' => 'tok', 'do' => 'delete', 'id' => (string)$qid]);
+ok(content_item('faq', $qid) === null, 'admin deletes a question');
 
 /* ---------- delete ---------- */
-web('admin/content.php', 1, '/admin/content', ['_t' => 'tok', 'do' => 'delete', 'id' => (string)content_about()['id']]);
-ok(content_about() !== null, 'the guide delete button cannot remove About us');
+web('admin/content.php', 1, '/admin/content', ['_t' => 'tok', 'do' => 'delete', 'id' => (string)content_page('about')['id']]);
+ok(content_page('about') !== null, 'the guide delete button cannot remove About us');
 web('admin/content.php', 1, '/admin/content', ['_t' => 'tok', 'do' => 'delete', 'id' => (string)$id]);
-ok(content_howto($id) === null && count(content_howtos(true)) === 2, 'admin deletes a guide');
+ok(content_item('howto', $id) === null && count(content_items('howto', true)) === 2, 'admin deletes a guide');
 ok(isset(cabinet_menu_items(['role' => 'admin', 'sub' => false, 'perms' => []])['content']) && !isset(cabinet_menu_items(['role' => 'vendor', 'sub' => false, 'perms' => []])['content']), 'Site pages is in the admin menu only');
 
 echo $fail ? "$fail of $n checks failed\n" : "$n checks. All good\n";

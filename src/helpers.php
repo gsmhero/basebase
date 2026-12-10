@@ -388,7 +388,7 @@ function layout(string $title, callable $body, array $opt = []): void {
 <footer class="foot">
   <div class="wrap foot-in">
     <div><?= logo('logo sm') ?><p class="muted"><?= t('Multivendor marketplace with dropshipping.<br>Collect · Share · Earn.') ?></p></div>
-    <div><b><?= t('Marketplace') ?></b><a href="/products"><?= t('Products') ?></a><a href="/blogs"><?= t('Blogs &amp; shops') ?></a><a href="/howto"><?= t('How to') ?></a><a href="/faq"><?= t('FAQ') ?></a><a href="/about"><?= t('About us') ?></a></div>
+    <div><b><?= t('Marketplace') ?></b><a href="/products"><?= t('Products') ?></a><a href="/blogs"><?= t('Blogs &amp; shops') ?></a><a href="/howto"><?= e(content_name('howto')) ?></a><a href="/faq"><?= t('FAQ') ?></a><a href="/about"><?= e(content_name('about')) ?></a></div>
     <div><b><?= t('Account') ?></b><a href="/cabinet"><?= t('Cabinet') ?></a><a href="/cabinet/collection"><?= t('Collection') ?></a><a href="/cart"><?= t('Cart') ?></a></div>
   </div>
   <div class="wrap copy">© <?= date('Y') ?> basebase.ru <?= lang_switcher('langsw foot-lang') ?></div>

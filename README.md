@@ -17,8 +17,9 @@ Secrets: DB_HOST DB_NAME DB_USER DB_PASS · FTP_HOST FTP_USER FTP_PASS FTP_PATH 
 Sellers upload an `.xlsx` / `.csv` export (OZON, Wildberries, Yandex Market or any table), map the columns in the Fields Converter, check the preview and import. Products are matched by SKU (Article), so re-importing updates instead of duplicating. Mappings can be saved as templates per seller (`import_templates`).
 Code: `src/import/` (`SheetReader` dependency-free xlsx/csv reader, `ImportKit` shared header detection / mapping / templates, `catalog.php` field rules, `BbImport` validation + DB writes), page `src/pages/cabinet/import.php`. Working files live in `storage/import/` (removed after 2 days). Tests: `php tests/import-test.php`.
 
-## Site pages: How to and About us (administrator → Site pages)
+## Site pages: How to, About us and FAQ (administrator → Site pages)
 The administrator writes the How-to guides (`/howto`) and the About us page (`/about`), both linked in the footer. Each text has a Russian and an English version; an empty one falls back to the other. The text editor sets size and style (headings, bold, italic, underline, strikethrough, lists); only those tags are kept (`content_sanitize()`).
+The names of the How to and About us pages (footer, breadcrumbs, heading) can be changed; own FAQ items are listed after the standard ones.
 Code: `src/content.php`, `src/pages/admin/content.php`, table `content_pages`. Test: `php tests/content-test.php`.
 
 ## Temporary: testing mode "Shipped counts as Delivered"
