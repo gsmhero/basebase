@@ -17,16 +17,35 @@ if ($sub === '') {
         redirect('/cabinet/products');
     }
     $items = rows("SELECT p.*, c.name cat_name, (SELECT COUNT(*) FROM collection_items ci WHERE ci.product_id = p.id) collectors FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.status <> 'archived' AND (p.vendor_id = ? OR ?) ORDER BY p.id DESC", [$vid, $u['role'] === 'admin' ? 1 : 0]);
-    layout(t('My products'), function () use ($items) { ?>
-    <div class="card-h"><div><h2 style="margin:0"><?= t('My products') ?></h2><span class="muted"><?= tn('{n} product listed', '{n} products listed', count($items)) ?></span></div><div class="row" style="gap:12px;flex:none;flex-wrap:nowrap"><a class="btn gold" href="/cabinet/import"><?= ico('upload', 16) ?> <?= t('Import') ?></a><a class="btn gold" href="/cabinet/products/new"><?= ico('plus', 16) ?> <?= t('Add product') ?></a></div></div>
-    <?php if ($items): ?><div class="mini-grid">
-      <?php foreach ($items as $p): ?><article class="pcard"><a class="pcard-img" href="/product/<?= $p['id'] ?>"><?= pimg($p) ?></a>
+    // choices for the filter bar: only what the listed products actually have
+    $cats = []; $statuses = [];
+    foreach ($items as $p) {
+        if ($p['cat_name'] !== null && $p['cat_name'] !== '') $cats[(int)$p['category_id']] = $p['cat_name'];
+        $statuses[$p['status']] = status_label($p['status']);
+    }
+    asort($cats);
+    layout(t('My products'), function () use ($items, $cats, $statuses) { ?>    <div class="card-h"><div><h2 style="margin:0"><?= t('My products') ?></h2><span class="muted"><?= tn('{n} product listed', '{n} products listed', count($items)) ?></span></div><div class="row" style="gap:12px;flex:none;flex-wrap:nowrap"><a class="btn gold" href="/cabinet/import"><?= ico('upload', 16) ?> <?= t('Import') ?></a><a class="btn gold" href="/cabinet/products/new"><?= ico('plus', 16) ?> <?= t('Add product') ?></a></div></div>
+    <?php if ($items): ?><div data-plist>
+    <div class="plist-bar" hidden>
+      <div class="plist-filters">
+        <label><span><?= t('Search product') ?></span><input type="search" data-q autocomplete="off"></label>
+        <label><span><?= t('Category') ?></span><select data-cat><option value=""><?= t('Select') ?></option><?php foreach ($cats as $id => $name): ?><option value="<?= $id ?>"><?= e($name) ?></option><?php endforeach; ?></select></label>
+        <label><span><?= t('Status') ?></span><select data-status><option value=""><?= t('Select') ?></option><?php foreach ($statuses as $key => $name): ?><option value="<?= e($key) ?>"><?= e($name) ?></option><?php endforeach; ?></select></label>
+      </div>
+      <div class="plist-view">
+        <button type="button" data-view="cards" title="<?= e(t('Card view')) ?>" aria-label="<?= e(t('Card view')) ?>" aria-pressed="true"><?= ico('grid', 22) ?></button>
+        <button type="button" data-view="list" title="<?= e(t('List view')) ?>" aria-label="<?= e(t('List view')) ?>" aria-pressed="false"><?= ico('list', 22) ?></button>
+      </div>
+    </div>
+    <p class="card empty" data-none hidden><?= t('Nothing found') ?></p>
+    <div class="mini-grid" data-items>
+      <?php foreach ($items as $p): ?><article class="pcard" data-text="<?= e($p['title'] . ' ' . $p['sku']) ?>" data-cat="<?= (int)$p['category_id'] ?>" data-status="<?= e($p['status']) ?>"><a class="pcard-img" href="/product/<?= $p['id'] ?>"><?= pimg($p) ?></a>
         <div class="pcard-body"><a class="pcard-title" href="/product/<?= $p['id'] ?>"><?= e($p['title']) ?></a>
           <div class="row" style="gap:6px;flex:none;flex-wrap:nowrap"><?= badge($p['status']) ?><span class="muted sm"><?= tn('{n} collector', '{n} collectors', (int)$p['collectors']) ?></span></div>
           <div class="pcard-foot"><div><div class="price"><?= money(eff_price($p)) ?></div><div class="muted sm"><?= e(t('Stock: {n}', ['n' => num($p['stock'])])) ?><?= (float)$p['promo_price'] > 0 ? ' · ' . e(t('You get {price}', ['price' => money($p['promo_price'])])) : '' ?></div></div></div>
           <div class="row" style="gap:8px;margin-top:10px;flex-wrap:nowrap"><a class="btn sm block" href="/cabinet/products/<?= $p['id'] ?>"><?= ico('edit', 14) ?> <?= t('Edit') ?></a>
             <form method="post" data-confirm="<?= e(t('Delete this product?')) ?>" style="flex:none"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= $p['id'] ?>"><button class="btn sm danger"><?= ico('trash', 14) ?></button></form></div>
-        </div></article><?php endforeach; ?></div>
+        </div></article><?php endforeach; ?></div></div>
     <?php else: ?><div class="card empty"><h2><?= t('No products yet') ?></h2><p><?= t('Add your first product — resellers will start collecting it.') ?></p><a class="btn gold" href="/cabinet/products/new"><?= t('Add product') ?></a></div><?php endif; ?>
     <?php }, ['cabinet' => true]);
     exit;

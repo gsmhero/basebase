@@ -926,4 +926,8 @@ return [
     'Cookies' => 'Файлы cookie',
     'Information' => 'Информация',
     'Select text to change its size or style. A language left empty shows the standard text.' => 'Выделите текст, чтобы изменить размер или стиль. Для незаполненного языка показывается стандартный текст.',
+    'Search product' => 'Поиск товара',
+    'Select' => 'Выбрать',
+    'Card view' => 'Плиткой',
+    'List view' => 'Списком',
 ];

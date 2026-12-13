@@ -94,6 +94,33 @@
     area.form.addEventListener('submit', sync);
   });
 
+  // My products: search, category and status filters, card / list view (the choice is remembered in this browser)
+  $$('[data-plist]').forEach(box => {
+    const q = $('[data-q]', box), cat = $('[data-cat]', box), status = $('[data-status]', box), list = $('[data-items]', box), none = $('[data-none]', box);
+    const cards = $$('.pcard', list), views = $$('[data-view]', box);
+    const norm = s => s.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е');
+    const filter = () => {
+      const words = norm(q.value).split(/\s+/).filter(Boolean);
+      let shown = 0;
+      cards.forEach(c => {
+        const text = norm(c.dataset.text);
+        const ok = words.every(w => text.includes(w)) && (!cat.value || c.dataset.cat === cat.value) && (!status.value || c.dataset.status === status.value);
+        c.hidden = !ok; if (ok) shown++;
+      });
+      none.hidden = shown > 0;
+    };
+    const view = name => {
+      list.classList.toggle('plist-rows', name === 'list');
+      views.forEach(b => { const on = b.dataset.view === name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    };
+    views.forEach(b => b.addEventListener('click', () => { view(b.dataset.view); try { localStorage.setItem('bb_products_view', b.dataset.view); } catch (e) {} }));
+    q.addEventListener('input', filter); cat.addEventListener('change', filter); status.addEventListener('change', filter);
+    let saved = null; try { saved = localStorage.getItem('bb_products_view'); } catch (e) {}
+    view(saved === 'list' ? 'list' : 'cards');
+    $('.plist-bar', box).hidden = false;
+    filter();   // the browser may keep typed values after Back
+  });
+
   // confirm
   document.addEventListener('submit', e => { const c = e.target.dataset.confirm; if (c && !confirm(c)) e.preventDefault(); });
 

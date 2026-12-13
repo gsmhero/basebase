@@ -350,3 +350,22 @@ input[type=checkbox],input[type=radio]{width:auto}
 .rich-ed{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:60vh;overflow-y:auto;font-weight:400}
 .rich-ed:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .faq .rich{color:var(--muted)}
+
+/* My products: filter bar and card / list view */
+.plist-bar{display:flex;gap:14px;align-items:stretch;margin-bottom:20px;flex-wrap:wrap}.plist-bar[hidden]{display:none}
+.plist-filters{flex:1;display:flex;flex-wrap:wrap;gap:12px 36px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 14px}
+.plist-filters label{display:flex;align-items:center;gap:10px;font-size:14px}.plist-filters label>span{white-space:nowrap}
+.plist-filters input,.plist-filters select{width:170px;padding:6px 10px}.plist-filters select{width:150px}
+.plist-view{display:flex;gap:8px;align-items:center}
+.plist-view button{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--muted);cursor:pointer}
+.plist-view button.on{border-color:var(--accent);color:var(--accent-d);background:var(--accent-soft)}
+.pcard[hidden]{display:none}
+.mini-grid.plist-rows{grid-template-columns:1fr;gap:10px}
+.plist-rows .pcard{flex-direction:row;align-items:center}.plist-rows .pcard:hover{transform:none}
+.plist-rows .pcard-img{width:96px;flex:none;align-self:stretch;aspect-ratio:auto;min-height:96px}.plist-rows .pcard-img img,.plist-rows .pcard-img .ph{position:absolute;inset:0}
+.plist-rows .pcard-body{display:grid;grid-template-columns:minmax(0,1fr) 190px 150px 170px;align-items:center;gap:14px;padding:10px 16px;min-width:0}
+.plist-rows .pcard-title{min-height:0}.plist-rows .pcard-body>.row{margin:0}.plist-rows .pcard-foot{margin:0;padding:0}
+.plist-rows .pcard-body>.row:last-child{margin-top:0!important}
+.plist-rows .pcard-body .row>*{min-width:0;flex:none}.plist-rows .pcard-body .row>.btn{flex:1}
+@media (max-width:1100px){.plist-rows .pcard-body{grid-template-columns:minmax(0,1fr) auto;gap:8px 14px}}
+@media (max-width:600px){.plist-filters{gap:10px}.plist-filters label{width:100%;justify-content:space-between}.plist-filters input,.plist-filters select{width:62%}.plist-view{margin-left:auto}.plist-rows .pcard-img{width:72px}.plist-rows .pcard-body{grid-template-columns:minmax(0,1fr)}}
