@@ -109,6 +109,11 @@ final class BbImport {
 
     /** The seller's live product for this row: by SKU, else (rows without SKU) by name. */
     public static function find(int $vid, array $row): ?array {
+        $p = self::match($vid, $row);
+        return empty($p['is_digital']) ? $p : null;   // a spreadsheet never overwrites a digital product
+    }
+
+    private static function match(int $vid, array $row): ?array {
         $sku = trim((string)($row['v']['sku'] ?? ''));
         if ($sku !== '') return row("SELECT * FROM products WHERE vendor_id = ? AND status <> 'archived' AND sku = ? ORDER BY id LIMIT 1", [$vid, $sku]);
         $t = trim((string)($row['v']['title'] ?? ''));

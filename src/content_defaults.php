@@ -40,6 +40,7 @@ HTML,
 <ul>
 <li><strong>Учётная запись:</strong> имя, адрес электронной почты, телефон.</li>
 <li><strong>Заказы, в том числе без регистрации:</strong> имя получателя, телефон, адрес и способ доставки, способ оплаты, комментарий к заказу.</li>
+<li><strong>Лицензии на программы:</strong> купленные лицензионные ключи и обезличенный идентификатор каждого компьютера, на котором активирован ключ.</li>
 <li><strong>Профиль продавца:</strong> название магазина, фото, описание, ссылки на социальные сети.</li>
 <li><strong>Данные для выплат:</strong> в зависимости от статуса — ФИО, дата рождения, паспортные данные, ИНН, регистрационные номера, адрес и банковские реквизиты.</li>
 <li><strong>Общение на сайте:</strong> сообщения, отзывы, публикации.</li>
@@ -69,6 +70,7 @@ HTML,
 <ul>
 <li><strong>Account:</strong> name, e-mail address, phone number.</li>
 <li><strong>Orders, including orders without an account:</strong> recipient name, phone, address and delivery method, payment method, order notes.</li>
+<li><strong>Software licenses:</strong> the license keys you bought and an anonymous identifier of each computer where a key is activated.</li>
 <li><strong>Seller profile:</strong> shop name, picture, description, social network links.</li>
 <li><strong>Payout details:</strong> depending on your status, full name, date of birth, passport details, tax number, registration numbers, address and bank details.</li>
 <li><strong>Communication on the site:</strong> messages, reviews, posts.</li>

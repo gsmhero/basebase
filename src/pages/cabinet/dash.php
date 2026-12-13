@@ -44,7 +44,7 @@ $sa = in_array($sf, ['pending', 'prepare', 'shipped', 'on_delivery', 'delivered'
 $orders = rows("SELECT o.id, o.created_at, o.name, o.payment_status, o.delivery_method, o.notes, oi.item_status, SUM(oi.qty) qty, SUM(oi.price*oi.qty) total
    FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE ($mine OR o.customer_id = {$u['id']}) AND $sw GROUP BY o.id, oi.item_status ORDER BY o.id DESC LIMIT 6", $sa);
 
-$stock = $supply ? rows("SELECT id, title, stock FROM products WHERE vendor_id = ? AND status <> 'archived' ORDER BY stock ASC LIMIT 5", [$vid]) : [];
+$stock = $supply ? rows("SELECT id, title, stock FROM products WHERE vendor_id = ? AND status <> 'archived' AND is_digital = 0 ORDER BY stock ASC LIMIT 5", [$vid]) : [];
 $returns = $vid ? rows("SELECT o.id, oi.title, oi.qty, oi.price FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE $mine AND oi.item_status = 'returned' ORDER BY o.id DESC LIMIT 5") : [];
 $balance = wallet_balance((int)$u['id']);
 

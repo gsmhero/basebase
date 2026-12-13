@@ -8,6 +8,7 @@ require ROOT . '/src/mail.php';
 require ROOT . '/src/finance.php';
 require ROOT . '/src/content.php';
 require ROOT . '/src/webhooks.php';
+require_once ROOT . '/src/digital.php';
 
 set_exception_handler(function (Throwable $e) {
     http_response_code(500);
@@ -31,7 +32,7 @@ elseif ($page === 'api') $file = ROOT . '/src/api.php';
 elseif (in_array($page, $simple, true)) $file = "$pages/$page.php";
 elseif ($page === 'cabinet') {
     $sub = $seg[1] ?? 'dash';
-    if (in_array($sub, ['dash', 'products', 'collection', 'orders', 'stats', 'messenger', 'profile', 'settings', 'notifications', 'blog', 'team', 'agent', 'import', 'shop'], true)) $file = "$pages/cabinet/$sub.php";
+    if (in_array($sub, ['dash', 'products', 'digital', 'collection', 'orders', 'stats', 'messenger', 'profile', 'settings', 'notifications', 'blog', 'team', 'agent', 'import', 'shop'], true)) $file = "$pages/cabinet/$sub.php";
 } elseif ($page === 'admin') {
     $sub = $seg[1] ?? 'users';
     if (in_array($sub, ['users', 'seed', 'mail', 'agents', 'content'], true)) $file = "$pages/admin/$sub.php";

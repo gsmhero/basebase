@@ -21,11 +21,11 @@ foreach ([
     'CREATE TABLE wishlist (user_id INT, product_id INT)',
     'CREATE TABLE collection_items (product_id INT)',
     'CREATE TABLE categories (id INTEGER PRIMARY KEY, parent_id INT, name TEXT, position INT)',
-    'CREATE TABLE products (id INTEGER PRIMARY KEY, vendor_id INT, category_id INT, title TEXT, sku TEXT, status TEXT, image TEXT, price REAL, promo_price REAL, stock INT)',
+    'CREATE TABLE products (id INTEGER PRIMARY KEY, vendor_id INT, category_id INT, title TEXT, sku TEXT, status TEXT, image TEXT, price REAL, promo_price REAL, stock INT, is_digital INT DEFAULT 0)',
     "INSERT INTO users (id, email, name, role) VALUES (1, 's@x', 'Supp', 'supplier')",
     "INSERT INTO vendors (id, user_id, slug, shop_name) VALUES (7, 1, 's', 'Supp')",
     "INSERT INTO categories (id, name, position) VALUES (1, 'Skin care', 1), (2, 'Lips', 2), (3, 'Not used', 3)",
-    "INSERT INTO products VALUES (1, 7, 2, 'Lip mask \"Zozu\"', 'ZZ-1', 'active', '', 145, NULL, 0), (2, 7, 1, 'Nose mask', NULL, 'draft', '', 250, NULL, 3), (3, 7, NULL, 'Old one', NULL, 'archived', '', 1, NULL, 0), (4, 8, 3, 'Someone else', NULL, 'active', '', 1, NULL, 0)",
+    "INSERT INTO products (id, vendor_id, category_id, title, sku, status, image, price, promo_price, stock) VALUES (1, 7, 2, 'Lip mask \"Zozu\"', 'ZZ-1', 'active', '', 145, NULL, 0), (2, 7, 1, 'Nose mask', NULL, 'draft', '', 250, NULL, 3), (3, 7, NULL, 'Old one', NULL, 'archived', '', 1, NULL, 0), (4, 8, 3, 'Someone else', NULL, 'active', '', 1, NULL, 0)",
 ] as $sql) q($sql);
 
 $fail = 0; $n = 0;

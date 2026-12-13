@@ -24,7 +24,8 @@ $mine = "SELECT id FROM vendors WHERE user_id NOT IN ($k)";
 
 $jobs = [   // table => where (null = everything)
     'order_items' => null, 'orders' => null, 'cart_items' => null, 'wishlist' => null, 'collection_items' => null,
-    'post_items' => null, 'set_items' => null, 'product_sets' => null, 'reviews' => null, 'products' => null,
+    'post_items' => null, 'set_items' => null, 'product_sets' => null, 'reviews' => null,
+    'license_activations' => null, 'license_keys' => null, 'product_signing' => null, 'products' => null,
     'wallet_tx' => "user_id NOT IN ($k)", 'messages' => "from_id NOT IN ($k) OR to_id NOT IN ($k)", 'notifications' => "user_id NOT IN ($k)", 'invites' => null, 'login_tokens' => null, 'webhook_events' => null,
     'vendors' => "user_id NOT IN ($k)", 'users' => "id NOT IN ($k)",
 ];

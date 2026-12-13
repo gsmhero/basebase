@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/digital.php';
 
 /* ---------- basics ---------- */
 function e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -409,6 +410,7 @@ function layout(string $title, callable $body, array $opt = []): void {
 const CABINET_MENU_ORDER = [
     'dash',        // Dashboard
     'products',    // My products
+    'digital',     // Digital Products
     'collection',  // Product collection
     'orders',      // Orders manager
     'stats',       // Selling stats
@@ -432,6 +434,7 @@ function cabinet_menu_items(array $u): array {
     if (!$sub) $m['dash'] = ['/cabinet', 'grid', N_('Dashboard')];
     if ($shop && !empty($u['slug'])) $m['shop'] = ['/cabinet/shop', 'shop', N_('My shop page')];
     if ($shop && has_perm($u, 'products') && can_supply($u)) $m['products'] = ['/cabinet/products', 'box', N_('My products')];
+    if ($shop && has_perm($u, 'products') && can_supply($u)) $m['digital'] = ['/cabinet/digital', 'code', N_('Digital Products')];
     if (has_perm($u, 'orders')) $m['orders'] = ['/cabinet/orders', 'truck', $shop ? N_('Orders manager') : N_('My orders')];
     if ($shop && !$sub) $m['stats'] = ['/cabinet/stats', 'chart', N_('Selling stats')];
     if (has_perm($u, 'messages')) $m['messenger'] = ['/cabinet/messenger', 'msg', N_('Messenger')];
@@ -481,7 +484,7 @@ function place_order(int $customerId, array $lines, array $f, string $pay): int 
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $total = 0.0; $ready = [];
+        $total = 0.0; $ready = []; $digital = 0;
         foreach ($lines as $l) {
             $p = row('SELECT * FROM products WHERE id = ? FOR UPDATE', [$l['pid']]);
             if (!$p || $p['status'] !== 'active') throw new RuntimeException(t('“{title}” is no longer available.', ['title' => $l['title']]));
@@ -497,7 +500,9 @@ function place_order(int $customerId, array $lines, array $f, string $pay): int 
                 q('UPDATE products SET stock = stock - ? WHERE id = ?', [$l['qty'], $p['id']]);
             }
             $total += $l['unit'] * $l['qty']; $ready[] = [$l, $p];
+            if (!empty($p['is_digital'])) $digital++;
         }
+        if ($digital && $digital === count($ready)) { $f['delivery'] = digital_delivery(); $f['address'] = ''; }
         q('INSERT INTO orders (customer_id, total, status, name, phone, address, delivery_method, payment_method, payment_status, notes) VALUES (?,?,?,?,?,?,?,?,?,?)',
           [$customerId, $total, 'new', $f['name'], $f['phone'], $f['address'], $f['delivery'], $pay, $pay === 'test' ? 'paid' : 'unpaid', $f['notes']]);
         $oid = (int)$pdo->lastInsertId();
@@ -522,5 +527,10 @@ function place_order(int $customerId, array $lines, array $f, string $pay): int 
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
     foreach ($hooks as [$hv, $hd]) emit_for_vendor($hv, 'order.created', $hd + ['customer' => ['name' => $f['name'], 'phone' => $f['phone'], 'address' => $f['address'], 'delivery' => $f['delivery'], 'notes' => $f['notes']]]);
     foreach ($notify as $uid => $titles) notify($uid, tu($uid, 'New order {no}: {n} item(s)', ['no' => 'BB-' . (1000 + $oid), 'n' => count($titles)]), '/cabinet/orders/' . $oid);
+    if ($digital) {
+        foreach ($ready as [$l, $p]) if (!empty($p['is_digital'])) digital_sync_stock((int)$p['id']);
+        if ($pay === 'test') digital_release($oid);   // test keys at once
+        elseif ($a = admin_user_id()) notify($a, tu($a, 'Order {no}: confirm the payment to release the license keys', ['no' => 'BB-' . (1000 + $oid)]), '/cabinet/orders/' . $oid);
+    }
     return $oid;
 }

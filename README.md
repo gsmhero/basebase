@@ -23,6 +23,13 @@ The names of the How to and About us pages (footer, breadcrumbs, heading) can be
 Disclaimer, Privacy policy and Cookies (`/disclaimer`, `/privacy`, `/cookies`) show the standard texts of `src/content_defaults.php` until edited; update those when data collection or cookies change.
 Code: `src/content.php`, `src/pages/admin/content.php`, table `content_pages`. Test: `php tests/content-test.php`.
 
+## Digital products and license keys (cabinet → Digital Products)
+Software is sold as a link (`https://`, no uploads) plus a license key. Keys are generated at sale, or imported by the seller (the product is out of stock when they run out).
+A **real key is released only when the administrator confirms the payment** (order page → *Confirm payment and send keys*). A test payment gives a `TEST-` key, which a release build of the seller's program must refuse. A refund or a returned item cancels the key.
+Activation API (public): `POST /api/v1/license/activate` with `{"product_id", "key", "device_id"}` returns `{"license", "signature", "test"}` (both base64; RSA SHA-256, one key pair per product). Sellers copy ready instructions for their AI coder from the product page.
+The private signing keys are in the `product_signing` table: keep database backups private.
+Code: `src/digital.php`, `src/pages/cabinet/digital.php`. Test: `php tests/digital-test.php`.
+
 ## Temporary: testing mode "Shipped counts as Delivered"
 For testing money movement between wallets. Switch: Users manager (administrator) → *Testing mode*; stored as `settings.test_shipped_as_delivered` (`1` = on, anything else or missing = off, the default).
 While on, moving an item to Shipped credits the wallets like Delivered, paid or not. Items already Shipped are not credited. Credits made this way have notes starting with `[test]` and stay after switching off.

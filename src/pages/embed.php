@@ -48,6 +48,15 @@ if ($shop && !val('SELECT 1 FROM vendors WHERE id = ?', [$shop])) $shop = 0;
 if ($shop && $kind === 'product') $link .= '?shop=' . $shop;
 
 $err = ''; $done = null; $guestNew = false;
+$allDigital = $items && !array_filter($items, fn($it) => empty($it['p']['is_digital']));
+
+/** True when everything being bought is digital: nothing to ship, so no phone or address is asked. */
+function embed_digital(array $items, array $lines): bool {
+    $d = [];
+    foreach ($items as $it) $d[(int)$it['p']['id']] = !empty($it['p']['is_digital']);
+    foreach ($lines as $l) if (empty($d[$l['pid']])) return false;
+    return (bool)$lines;
+}
 
 /* ---------- order ---------- */
 if ($items && is_post()) {
@@ -69,7 +78,7 @@ if ($items && is_post()) {
     }
     if (($_POST['website'] ?? '') !== '' || !emb_ok((string)($_POST['tok'] ?? ''))) $err = t('The form has expired. Please reload the widget and try again.');
     elseif (!$lines) $err = t('Choose at least one item.');
-    elseif ($cname === '' || $phone === '' || $address === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) $err = t('Fill in name, a valid email, phone and delivery address.');
+    elseif ($cname === '' || (!($digital = embed_digital($items, $lines)) && ($phone === '' || $address === '')) || !filter_var($email, FILTER_VALIDATE_EMAIL)) $err = t('Fill in name, a valid email, phone and delivery address.');
     elseif ($pay === 'test' && preg_replace('/\D+/', '', (string)($_POST['card'] ?? '')) !== '4242424242424242') $err = t('Test payment declined. Use the test card 4242 4242 4242 4242.');
     elseif ($email === mb_strtolower(env('ADMIN_EMAIL', 'admin@basebase.ru'))) $err = t('Please use another email address.');
     else {
@@ -82,7 +91,7 @@ if ($items && is_post()) {
             }
             $oid = place_order($cid, $lines, ['name' => $cname, 'phone' => $phone, 'address' => $address, 'delivery' => $delivery, 'notes' => $notes], $pay);
             $mailed = mail_order($oid);
-            $done = ['oid' => $oid, 'mailed' => $mailed, 'pay' => $pay, 'total' => array_sum(array_map(fn($l) => $l['unit'] * $l['qty'], $lines))];
+            $done = ['digital' => $digital, 'oid' => $oid, 'mailed' => $mailed, 'pay' => $pay, 'total' => array_sum(array_map(fn($l) => $l['unit'] * $l['qty'], $lines))];
         } catch (RuntimeException $e) { $err = $e->getMessage(); }
     }
 }
@@ -127,7 +136,7 @@ label.f{display:block;margin:10px 0 0}label.f span{display:block;font-size:12px;
   <div class="ok"><h2><?= t('Not available') ?></h2><p class="m"><?= t('This product is no longer available.') ?></p></div>
 <?php elseif ($done): ?>
   <div class="ok"><h2><?= e(t('Thank you! Order {no} placed', ['no' => 'BB-' . (1000 + $done['oid'])])) ?></h2>
-    <p><?= $done['pay'] === 'test' ? e(t('Paid')) : e(t('To pay on delivery:')) ?> <b><?= money($done['total']) ?></b><?= $done['pay'] === 'test' ? ' ' . e(t('(test payment, no real money)')) : '' ?>. <?= e(t('The seller will contact you shortly.')) ?></p>
+    <p><?= $done['pay'] === 'test' ? e(t('Paid')) : e(t('To pay on delivery:')) ?> <b><?= money($done['total']) ?></b><?= $done['pay'] === 'test' ? ' ' . e(t('(test payment, no real money)')) : '' ?>. <?= e($done['digital'] ? ($done['pay'] === 'test' ? t('The test key is in your email.') : t('Your license key will be sent after the payment is confirmed.')) : t('The seller will contact you shortly.')) ?></p>
     <p class="m"><?= $done['mailed'] ? ($guestNew ? th('We sent the order details to <b>{email}</b> with a link to set your password and track the order.', ['email' => $email]) : th('We sent the order details to <b>{email}</b>.', ['email' => $email])) : e(t('We could not send the confirmation email, but your order is saved.')) ?></p>
     <a class="btn" style="display:inline-block;text-decoration:none" href="<?= e($link) ?>" target="_blank" rel="noopener"><?= t('More on basebase.ru') ?></a></div>
 <?php else: ?>
@@ -152,12 +161,14 @@ label.f{display:block;margin:10px 0 0}label.f span{display:block;font-size:12px;
     <div id="co" <?= $err ? '' : 'hidden' ?>>
       <div class="g2"><label class="f"><span><?= t('Full name') ?></span><input name="cname" required value="<?= $posted('cname') ?>" autocomplete="name"></label>
         <label class="f"><span><?= t('Email') ?></span><input type="email" name="email" required value="<?= $posted('email') ?>" autocomplete="email"></label>
+<?php if (!$allDigital): ?>
         <label class="f"><span><?= t('Phone') ?></span><input type="tel" name="phone" required value="<?= $posted('phone') ?>" autocomplete="tel"></label>
-        <label class="f"><span><?= t('Delivery') ?></span><select name="delivery"><?php foreach ([N_('CDEK'), N_('OZON Shipping'), N_('Russian Post'), N_('Pickup')] as $d): ?><option value="<?= e($d) ?>" <?= ($_POST['delivery'] ?? '') === $d ? 'selected' : '' ?>><?= e(t($d)) ?></option><?php endforeach; ?></select></label></div>
-      <label class="f"><span><?= t('Delivery address') ?></span><input name="address" required value="<?= $posted('address') ?>" autocomplete="street-address"></label>
+        <label class="f"><span><?= t('Delivery') ?></span><select name="delivery"><?php foreach ([N_('CDEK'), N_('OZON Shipping'), N_('Russian Post'), N_('Pickup')] as $d): ?><option value="<?= e($d) ?>" <?= ($_POST['delivery'] ?? '') === $d ? 'selected' : '' ?>><?= e(t($d)) ?></option><?php endforeach; ?></select></label><?php endif; ?></div>
+<?php if (!$allDigital): ?>
+      <label class="f"><span><?= t('Delivery address') ?></span><input name="address" required value="<?= $posted('address') ?>" autocomplete="street-address"></label><?php endif; ?>
       <label class="f"><span><?= t('Notes for the seller (optional)') ?></span><input name="notes" value="<?= $posted('notes') ?>"></label>
       <div style="margin-top:10px"><span class="m"><?= t('Payment') ?></span>
-        <label class="rd"><input type="radio" name="pay" value="cod" <?= ($_POST['pay'] ?? 'cod') !== 'test' ? 'checked' : '' ?>> <?= t('On delivery') ?></label>
+        <label class="rd"><input type="radio" name="pay" value="cod" <?= ($_POST['pay'] ?? 'cod') !== 'test' ? 'checked' : '' ?>> <?= $allDigital ? t('Pay the seller; key after confirmation') : t('On delivery') ?></label>
         <label class="rd"><input type="radio" name="pay" value="test" <?= ($_POST['pay'] ?? '') === 'test' ? 'checked' : '' ?>> <?= t('Test payment') ?> <span class="m"><?= t('(no real money)') ?></span></label>
         <div id="card" <?= ($_POST['pay'] ?? '') === 'test' ? '' : 'hidden' ?>><input name="card" value="<?= $posted('card', '4242 4242 4242 4242') ?>" inputmode="numeric" placeholder="<?= e(t('Test card number')) ?>"><div class="m" style="margin-top:4px"><?= t('Test card 4242 4242 4242 4242 succeeds.') ?></div></div></div>
       <div style="margin-top:14px"><button class="btn" style="width:100%" id="go"><?= t('Place order') ?></button></div>

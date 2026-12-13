@@ -16,7 +16,7 @@ if ($sub === '') {
         }
         redirect('/cabinet/products');
     }
-    $items = rows("SELECT p.*, c.name cat_name, (SELECT COUNT(*) FROM collection_items ci WHERE ci.product_id = p.id) collectors FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.status <> 'archived' AND (p.vendor_id = ? OR ?) ORDER BY p.id DESC", [$vid, $u['role'] === 'admin' ? 1 : 0]);
+    $items = rows("SELECT p.*, c.name cat_name, (SELECT COUNT(*) FROM collection_items ci WHERE ci.product_id = p.id) collectors FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.status <> 'archived' AND p.is_digital = 0 AND (p.vendor_id = ? OR ?) ORDER BY p.id DESC", [$vid, $u['role'] === 'admin' ? 1 : 0]);
     // choices for the filter bar: only what the listed products actually have
     $cats = []; $statuses = [];
     foreach ($items as $p) {
@@ -54,6 +54,7 @@ if ($sub === '') {
 /* ---------- add / edit ---------- */
 $p = $sub === 'new' ? null : row('SELECT * FROM products WHERE id = ?', [(int)$sub]);
 if ($sub !== 'new' && (!$p || ((int)$p['vendor_id'] !== $vid && $u['role'] !== 'admin'))) { flash(t('Product not found.'), 'warn'); redirect('/cabinet/products'); }
+if ($p && !empty($p['is_digital'])) redirect('/cabinet/digital/' . (int)$p['id']);
 
 if (is_post()) {
     csrf_check();
@@ -96,7 +97,7 @@ layout($p ? t('Edit product') : t('Add product'), function () use ($p, $vals, $t
     <label class="fld"><span><?= t('Description') ?></span><textarea name="description" rows="6"><?= e($vals['description']) ?></textarea></label>
     <div class="grid2">
       <label class="fld"><span><?= t('Category') ?></span><select name="category_id"><option value="">— <?= t('choose') ?> —</option>
-        <?php foreach ($tree as $c): ?><optgroup label="<?= e($c['name']) ?>"><option value="<?= $c['id'] ?>" <?= (int)$vals['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e(t('{name} (general)', ['name' => $c['name']])) ?></option><?php foreach ($c['children'] as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$vals['category_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></label>
+        <?php foreach ($tree as $c): if ((int)$c['id'] === digital_category_id()) continue; ?><optgroup label="<?= e($c['name']) ?>"><option value="<?= $c['id'] ?>" <?= (int)$vals['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e(t('{name} (general)', ['name' => $c['name']])) ?></option><?php foreach ($c['children'] as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$vals['category_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></label>
       <?= field(t('SKU'), 'sku', $vals['sku']) ?>
     </div>
 

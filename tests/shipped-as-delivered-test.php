@@ -33,6 +33,7 @@ foreach ([
     'CREATE TABLE agents (id INTEGER PRIMARY KEY, user_id INT)',
     'CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INT, status TEXT)',
     'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, vendor_id INT, qty INT, price REAL, commission REAL, reseller_id INT, reseller_fee REAL, agent_id INT, agent_fee REAL, title TEXT, item_status TEXT)',
+    'CREATE TABLE license_keys (id INTEGER PRIMARY KEY, order_item_id INT, revoked INT)',
     "CREATE TABLE wallet_tx (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, amount REAL, type TEXT, status TEXT DEFAULT 'done', ref TEXT UNIQUE, note TEXT)",
     'INSERT INTO vendors VALUES (10, 2), (11, 3)',
     'INSERT INTO agents VALUES (7, 4)',

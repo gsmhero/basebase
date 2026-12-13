@@ -98,9 +98,11 @@ function mail_order(int $oid): bool {
             $rows = ''; $sum = 0.0;
             foreach ($items as $i) { $sum += $i['price'] * $i['qty']; $rows .= '<tr><td style="padding:6px 0">' . e($i['title']) . ($i['variant'] ? ' <span style="color:#6c707c">· ' . e($i['variant']) . '</span>' : '') . ' × ' . (int)$i['qty'] . '</td><td style="padding:6px 0;text-align:right;white-space:nowrap">' . e(money($i['price'] * $i['qty'])) . '</td></tr>'; }
             $paid = $o['payment_status'] === 'paid';
-            $body = '<p>' . th('Thank you for your order <b>{no}</b>.', ['no' => $no]) . ' ' . ($paid ? e(t('Paid {sum}', ['sum' => money($sum)])) . ($o['payment_method'] === 'test' ? ' ' . e(t('(test payment, no real money)')) : '') . '.' : e(t('You pay {sum} on delivery.', ['sum' => money($sum)]))) . ' ' . e(t('The seller will contact you shortly.')) . '</p>'
+            $digital = $o['delivery_method'] === digital_delivery();
+            $body = '<p>' . th('Thank you for your order <b>{no}</b>.', ['no' => $no]) . ' ' . ($paid ? e(t('Paid {sum}', ['sum' => money($sum)])) . ($o['payment_method'] === 'test' ? ' ' . e(t('(test payment, no real money)')) : '') . '.' : e($digital ? t('Your license key will be sent after the payment is confirmed.') : t('You pay {sum} on delivery.', ['sum' => money($sum)]))) . ($digital ? '' : ' ' . e(t('The seller will contact you shortly.'))) . '</p>'
                 . '<table style="width:100%;border-collapse:collapse;border-top:1px solid #e8e5dc;border-bottom:1px solid #e8e5dc">' . $rows . '<tr><td style="padding:8px 0"><b>' . e(t('Total')) . '</b></td><td style="padding:8px 0;text-align:right"><b>' . e(money($sum)) . '</b></td></tr></table>'
-                . '<p style="color:#6c707c;margin-top:14px">' . e(t('Delivery: {method}, {address}', ['method' => t($o['delivery_method']), 'address' => $o['address']])) . '</p>';
+                . ($digital ? '' : '<p style="color:#6c707c;margin-top:14px">' . e(t('Delivery: {method}, {address}', ['method' => t($o['delivery_method']), 'address' => $o['address']])) . '</p>')
+                . mail_keys_block($oid);
             if ($o['is_guest']) {
                 $link = make_login_link((int)$o['uid'], 'access', 7 * 86400);
                 $body .= '<p>' . th('We created an account for <b>{email}</b> so you can follow the order and message the seller. Set a password to sign in:', ['email' => $o['email']]) . '</p>';
@@ -109,6 +111,34 @@ function mail_order(int $oid): bool {
             return smtp_send($o['email'], t('Order {no} — thank you!', ['no' => $no]), mail_html(t('Order {no} placed', ['no' => $no]), $body, $cta));
         });
     } catch (Throwable $e) { mail_log('mail_order: ' . $e->getMessage()); return false; }
+}
+
+/** License keys and download links of an order, as a piece of an email ('' when there are none). */
+function mail_keys_block(int $oid): string {
+    $titles = array_column(rows('SELECT id, title FROM order_items WHERE order_id = ?', [$oid]), 'title', 'id');
+    $html = '';
+    foreach (digital_order_keys($oid) as $iid => $k) {
+        $html .= '<div style="margin-top:16px;padding:14px;background:#faf8f3;border-radius:10px"><b>' . e($titles[$iid] ?? '') . '</b><br><span style="color:#6c707c">' . e($k['test'] ? t('Test license key') : t('License key')) . '</span>';
+        foreach ($k['keys'] as $code) $html .= '<br><code style="font-size:16px">' . e($code) . '</code>';
+        if ($k['url'] !== '') $html .= '<br><a href="' . e($k['url']) . '">' . e(t('Download')) . '</a>';
+        $html .= '</div>';
+    }
+    return $html;
+}
+
+/** Sends the keys released after the order was placed (payment confirmed later). */
+function mail_keys(int $oid): bool {
+    try {
+        $o = row('SELECT o.id, u.email, u.is_guest, u.id AS uid FROM orders o JOIN users u ON u.id = o.customer_id WHERE o.id = ?', [$oid]);
+        if (!$o) return false;
+        return with_lang(lang_of_user((int)$o['uid']), function () use ($o, $oid) {
+            $block = mail_keys_block($oid);
+            if ($block === '') return false;
+            $no = 'BB-' . (1000 + $oid);
+            $cta = $o['is_guest'] ? [t('Track order & set password'), make_login_link((int)$o['uid'], 'access', 7 * 86400)] : [t('View order'), site_url() . '/cabinet/orders/' . $oid];
+            return smtp_send($o['email'], t('Order {no}: your license key', ['no' => $no]), mail_html(t('Your license key'), '<p>' . th('Payment for order <b>{no}</b> is confirmed.', ['no' => $no]) . '</p>' . $block, $cta));
+        });
+    } catch (Throwable $e) { mail_log('mail_keys: ' . $e->getMessage()); return false; }
 }
 
 function mail_reset(int $uid): bool {

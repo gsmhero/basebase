@@ -21,6 +21,20 @@ set_exception_handler(function (Throwable $e) {
     echo json_encode(['error' => 'server_error', 'message' => APP_DEBUG ? $e->getMessage() : 'Internal error.']);
 });
 
+/* ---------- license activation: public, called by the sellers' programs ---------- */
+if (($seg[1] ?? '') === 'v1' && ($seg[2] ?? '') === 'license') {
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Headers: Content-Type');
+    $m = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($m === 'OPTIONS') { http_response_code(204); exit; }
+    if (($seg[3] ?? '') !== 'activate' || $m !== 'POST') api_err('not_found', 'Use POST /api/v1/license/activate.', 404);
+    $body = json_decode((string)file_get_contents('php://input', false, null, 0, 4096), true);
+    if (!is_array($body)) $body = $_POST;
+    $str = fn(string $k): string => is_scalar($body[$k] ?? null) ? (string)$body[$k] : '';
+    [$code, $out] = license_activate((int)$str('product_id'), $str('key'), $str('device_id'));
+    api_out($out, $code);
+}
+
 /* ---------- authentication ---------- */
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $raw = (string)file_get_contents('php://input');
