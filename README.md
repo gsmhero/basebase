@@ -26,6 +26,7 @@ Code: `src/content.php`, `src/pages/admin/content.php`, table `content_pages`. T
 ## Digital products and license keys (cabinet → Digital Products)
 Software is sold as a link (`https://`, no uploads) plus a license key. Keys are generated at sale, or imported by the seller (the product is out of stock when they run out).
 A **real key is released only when the administrator confirms the payment** (order page → *Confirm payment and send keys*). A test payment gives a `TEST-` key, which a release build of the seller's program must refuse. A refund or a returned item cancels the key.
+A key is a **one-time payment** or a **subscription** (month / year, `license_term`). Renewing pays one more period for the same key at `/renew/{product}?key=…` (linked from the license, the order page, the email and the product page); nothing is charged automatically. An expired key gets `403 expired` with `renew_url`, and the signed license carries `expires_at`.
 Activation API (public): `POST /api/v1/license/activate` with `{"product_id", "key", "device_id"}` returns `{"license", "signature", "test"}` (both base64; RSA SHA-256, one key pair per product). Sellers copy ready instructions for their AI coder from the product page.
 The private signing keys are in the `product_signing` table: keep database backups private.
 Code: `src/digital.php`, `src/pages/cabinet/digital.php`. Test: `php tests/digital-test.php`.

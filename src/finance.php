@@ -42,7 +42,7 @@ function apply_item_status(array $it, string $new): void {
     $paying = delivered_statuses();
     if (in_array($new, $paying, true) && $new !== $it['item_status']) settle_item($it, true, $new === 'delivered' ? '' : '[test] ');
     // Reverses whatever was credited (nothing, if nothing was), so a return also works for items credited in testing mode, even after it is switched off.
-    if ($new === 'returned' && $it['item_status'] !== 'returned') { settle_item($it, false); q('UPDATE license_keys SET revoked = 1 WHERE order_item_id = ?', [$it['id']]); }
+    if ($new === 'returned' && $it['item_status'] !== 'returned') { settle_item($it, false); q('UPDATE license_keys SET revoked = 1 WHERE order_item_id = ?', [$it['id']]); if (!empty($it['renew_key_id'])) license_unrenew((int)$it['id']); }
     $all = array_column(rows('SELECT item_status FROM order_items WHERE order_id = ?', [$oid]), 'item_status');
     $cur = (string)val('SELECT status FROM orders WHERE id = ?', [$oid]);
     $os = !array_diff($all, [...$paying, 'archived']) ? 'done' : (array_intersect($all, ['shipped', 'on_delivery']) ? 'shipped' : $cur);

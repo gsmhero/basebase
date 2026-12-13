@@ -2,7 +2,7 @@
 $u = owner_only(require_login());
 
 function cart_lines(int $uid): array {
-    $lines = rows('SELECT ci.*, p.title, p.image, p.price, p.promo_price, p.variants, p.stock, p.vendor_id, p.reseller_pct, p.status, p.is_digital, p.id AS pid FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.user_id = ? ORDER BY ci.id', [$uid]);
+    $lines = rows('SELECT ci.*, p.title, p.image, p.price, p.promo_price, p.variants, p.stock, p.vendor_id, p.reseller_pct, p.status, p.is_digital, p.license_term, p.id AS pid FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.user_id = ? ORDER BY ci.id', [$uid]);
     foreach ($lines as &$l) {
         $l['unit'] = $l['price_override'] !== null ? (float)$l['price_override'] : eff_price($l, $l['variant']);
         $l['sum'] = $l['unit'] * $l['qty'];
@@ -45,7 +45,7 @@ layout(t('Cart'), function () use ($lines, $total, $u, $err) { ?>
       <?php foreach ($lines as $l): ?>
       <div class="line">
         <a class="th" href="/product/<?= $l['pid'] ?>"><?= pimg(['id' => $l['pid'], 'title' => $l['title'], 'image' => $l['image']]) ?></a>
-        <div><a href="/product/<?= $l['pid'] ?>"><b><?= e($l['title']) ?></b></a><?php if ($l['variant'] !== ''): ?><div class="muted sm"><?= e($l['variant']) ?></div><?php endif; ?><div class="muted sm"><?= e(t('{price} each', ['price' => money($l['unit'])])) ?></div></div>
+        <div><a href="/product/<?= $l['pid'] ?>"><b><?= e($l['title']) ?></b></a><?php if ($l['variant'] !== ''): ?><div class="muted sm"><?= e($l['variant']) ?></div><?php endif; ?><div class="muted sm"><?= e(t('{price} each', ['price' => money($l['unit'])])) ?> <?= e(price_period($l)) ?></div></div>
         <div class="row" style="flex-wrap:nowrap;align-items:center;justify-content:flex-end">
           <form method="post" action="/do/cart-set" data-autosubmit><?= csrf_field() ?><input type="hidden" name="id" value="<?= $l['id'] ?>"><div class="qty"><button type="button" data-d="-">−</button><input name="qty" type="number" value="<?= $l['qty'] ?>" min="1"><button type="button" data-d="+">+</button></div></form>
           <b style="min-width:90px;text-align:right"><?= money($l['sum']) ?></b>

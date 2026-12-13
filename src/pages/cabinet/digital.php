@@ -27,7 +27,7 @@ if ($sub === '') {
       <?php foreach ($items as $p): ?><article class="pcard"><a class="pcard-img" href="/product/<?= $p['id'] ?>"><?= pimg($p) ?></a>
         <div class="pcard-body"><a class="pcard-title" href="/product/<?= $p['id'] ?>"><?= e($p['title']) ?></a>
           <div class="row" style="gap:6px;flex:none;flex-wrap:nowrap"><?= badge($p['status']) ?><span class="muted sm"><?= tn('{n} key sold', '{n} keys sold', (int)$p['sold']) ?></span></div>
-          <div class="pcard-foot"><div><div class="price"><?= money(eff_price($p)) ?></div><div class="muted sm"><?= $p['key_mode'] === 'pool' ? e(t('Keys left: {n}', ['n' => num($p['stock'])])) : e(t('Keys are generated at sale')) ?></div></div></div>
+          <div class="pcard-foot"><div><div class="price"><?= money(eff_price($p)) ?> <span class="muted sm"><?= e(price_period($p)) ?></span></div><div class="muted sm"><?= $p['key_mode'] === 'pool' ? e(t('Keys left: {n}', ['n' => num($p['stock'])])) : e(t('Keys are generated at sale')) ?></div></div></div>
           <div class="row" style="gap:8px;margin-top:10px;flex-wrap:nowrap"><a class="btn sm block" href="/cabinet/digital/<?= $p['id'] ?>"><?= ico('edit', 14) ?> <?= t('Edit') ?></a>
             <form method="post" data-confirm="<?= e(t('Delete this product?')) ?>" style="flex:none"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= $p['id'] ?>"><button class="btn sm danger"><?= ico('trash', 14) ?></button></form></div>
         </div></article><?php endforeach; ?></div>
@@ -47,7 +47,12 @@ if (is_post()) {
         $pid = (int)$p['id'];
         if ($do === 'import') flash(tn('{n} key added.', '{n} keys added.', license_import($pid, (string)($_POST['keys'] ?? ''))));
         elseif ($do === 'clear') { q("DELETE FROM license_keys WHERE product_id = ? AND source = 'pool' AND order_item_id IS NULL", [$pid]); flash(t('Unsold keys deleted.')); }
-        elseif ($do === 'test') flash(t('Test key created: {key}', ['key' => license_new($pid, true)]));
+        elseif ($do === 'test') flash(t('Test key created: {key}', ['key' => license_new($pid, true, null, license_term($p))]));
+        elseif ($do === 'expired') {
+            $code = license_new($pid, true, null, license_term($p));
+            q('UPDATE license_keys SET expires_at = ? WHERE product_id = ? AND code = ? AND expires_at IS NOT NULL', [date('Y-m-d H:i:s', time() - 86400), $pid, $code]);
+            flash(t('Test key created: {key}', ['key' => $code]));
+        }
         elseif ($do === 'reset') {
             $kid = (int)($_POST['key'] ?? 0);
             if (val('SELECT 1 FROM license_keys WHERE id = ? AND product_id = ?', [$kid, $pid])) { q('DELETE FROM license_activations WHERE license_id = ?', [$kid]); flash(t('The key can be activated on new computers again.')); }
@@ -74,9 +79,10 @@ if (is_post()) {
         $data = [$title, mb_substr(trim((string)($_POST['short_desc'] ?? '')), 0, 500), trim((string)($_POST['description'] ?? '')), $price, $promo,
             (int)($_POST['category_id'] ?? 0) ?: null, trim((string)($_POST['sku'] ?? '')) ?: null, $status, $image,
             json_encode($gallery), json_encode($attrs, JSON_UNESCAPED_UNICODE), $url !== '' ? $url : null,
-            ($_POST['key_mode'] ?? '') === 'pool' ? 'pool' : 'auto', max(1, min(100, (int)($_POST['max_devices'] ?? 2)))];
-        if ($p) { q('UPDATE products SET title=?, short_desc=?, description=?, price=?, promo_price=?, category_id=?, sku=?, status=?, image=?, gallery=?, attrs=?, download_url=?, key_mode=?, max_devices=? WHERE id=?', [...$data, $p['id']]); $pid = (int)$p['id']; }
-        else { q('INSERT INTO products (title, short_desc, description, price, promo_price, category_id, sku, status, image, gallery, attrs, download_url, key_mode, max_devices, vendor_id, is_digital, stock) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0)', [...$data, $vid]); $pid = (int)db()->lastInsertId(); }
+            ($_POST['key_mode'] ?? '') === 'pool' ? 'pool' : 'auto', max(1, min(100, (int)($_POST['max_devices'] ?? 2))),
+            isset(LICENSE_TERMS[$_POST['license_term'] ?? '']) ? $_POST['license_term'] : 'once'];
+        if ($p) { q('UPDATE products SET title=?, short_desc=?, description=?, price=?, promo_price=?, category_id=?, sku=?, status=?, image=?, gallery=?, attrs=?, download_url=?, key_mode=?, max_devices=?, license_term=? WHERE id=?', [...$data, $p['id']]); $pid = (int)$p['id']; }
+        else { q('INSERT INTO products (title, short_desc, description, price, promo_price, category_id, sku, status, image, gallery, attrs, download_url, key_mode, max_devices, license_term, vendor_id, is_digital, stock) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0)', [...$data, $vid]); $pid = (int)db()->lastInsertId(); }
         product_signing($pid);
         digital_sync_stock($pid);
         flash($p ? t('Product saved.') : t('Product added.'));
@@ -84,7 +90,7 @@ if (is_post()) {
     }
 }
 
-$vals = $p ?? ['title' => '', 'short_desc' => '', 'description' => '', 'price' => '', 'promo_price' => '', 'category_id' => digital_category_id(), 'sku' => '', 'status' => 'draft', 'image' => '', 'gallery' => '[]', 'attrs' => '[]', 'download_url' => '', 'key_mode' => 'auto', 'max_devices' => 2];
+$vals = $p ?? ['title' => '', 'short_desc' => '', 'description' => '', 'price' => '', 'promo_price' => '', 'category_id' => digital_category_id(), 'sku' => '', 'status' => 'draft', 'image' => '', 'gallery' => '[]', 'attrs' => '[]', 'download_url' => '', 'key_mode' => 'auto', 'max_devices' => 2, 'license_term' => 'once'];
 $vals = array_merge($vals, array_intersect_key($_POST, $vals));
 $attrs = json_decode($p['attrs'] ?? '[]', true) ?: []; $gallery = json_decode($p['gallery'] ?? '[]', true) ?: [];
 $tree = categories_tree();
@@ -119,6 +125,9 @@ layout($p ? t('Edit digital product') : t('Add new digital product'), function (
       <label class="fld"><span><?= t('Status') ?></span><select name="status"><option value="active" <?= $vals['status'] === 'active' ? 'selected' : '' ?>><?= t('Active — visible in catalog') ?></option><option value="draft" <?= $vals['status'] === 'draft' ? 'selected' : '' ?>><?= t('Draft — hidden') ?></option></select></label>
     </div>
     <div class="card"><h3><?= t('License keys') ?></h3>
+      <label class="fld"><span><?= t('Payment type') ?></span><select name="license_term">
+        <?php foreach (['once' => t('One-time payment'), 'month' => t('Subscription: every month'), 'year' => t('Subscription: every year')] as $tk => $tl): ?><option value="<?= $tk ?>" <?= $vals['license_term'] === $tk ? 'selected' : '' ?>><?= e($tl) ?></option><?php endforeach; ?></select></label>
+      <p class="muted sm" style="margin-top:-8px"><?= t('For a subscription the price is for one period. The buyer renews with the same key; nothing is charged automatically.') ?></p>
       <label class="fld"><span><?= t('Where keys come from') ?></span><select name="key_mode"><option value="auto" <?= $vals['key_mode'] !== 'pool' ? 'selected' : '' ?>><?= t('basebase creates a new key for each sale') ?></option><option value="pool" <?= $vals['key_mode'] === 'pool' ? 'selected' : '' ?>><?= t('I import my own keys') ?></option></select></label>
       <?= field(t('Computers per key (activation)'), 'max_devices', $vals['max_devices'], 'number', 'min="1" max="100"') ?>
     </div>
@@ -139,7 +148,8 @@ layout($p ? t('Edit digital product') : t('Add new digital product'), function (
     <textarea readonly rows="8" style="width:100%;font:12px/1.5 ui-monospace,Consolas,monospace"><?= e($prompt) ?></textarea>
   </section>
   <section class="card span-12">
-    <div class="card-h"><h3><?= t('Keys') ?></h3><form method="post" style="flex:none"><?= csrf_field() ?><input type="hidden" name="do" value="test"><button class="btn"><?= t('Create a test key') ?></button></form></div>
+    <div class="card-h"><h3><?= t('Keys') ?></h3><div class="row" style="flex:none;gap:8px"><form method="post" style="flex:none"><?= csrf_field() ?><input type="hidden" name="do" value="test"><button class="btn"><?= t('Create a test key') ?></button></form>
+      <?php if (license_term($p) !== 'once'): ?><form method="post" style="flex:none"><?= csrf_field() ?><input type="hidden" name="do" value="expired"><button class="btn"><?= t('Create an expired test key') ?></button></form><?php endif; ?></div></div>
     <?php if ($p['key_mode'] === 'pool'): ?>
       <p class="muted sm"><?= e(t('Keys left: {n}', ['n' => num($p['stock'])])) ?></p>
       <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="import">
@@ -147,10 +157,11 @@ layout($p ? t('Edit digital product') : t('Add new digital product'), function (
         <button class="btn dark"><?= t('Import keys') ?></button></form>
       <form method="post" data-confirm="<?= e(t('Delete all unsold keys?')) ?>" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="do" value="clear"><button class="btn sm danger"><?= t('Delete unsold keys') ?></button></form>
     <?php endif; ?>
-    <?php if ($keys): ?><div class="scroll" style="margin-top:14px"><table class="tbl"><thead><tr><th><?= t('Key') ?></th><th><?= t('State') ?></th><th><?= t('Computers') ?></th><th></th></tr></thead><tbody>
+    <?php if ($keys): ?><div class="scroll" style="margin-top:14px"><table class="tbl"><thead><tr><th><?= t('Key') ?></th><th><?= t('State') ?></th><th><?= t('Valid until') ?></th><th><?= t('Computers') ?></th><th></th></tr></thead><tbody>
       <?php foreach ($keys as $k): ?><tr>
         <td><code><?= e($k['code']) ?></code></td>
         <td><?= e($k['revoked'] ? t('Cancelled') : ($k['is_test'] ? t('Test') : ($k['issued_at'] ? t('Sold') : t('Not sold yet')))) ?></td>
+        <td><?= $k['expires_at'] ? e(license_date($k['expires_at'])) : '—' ?></td>
         <td><?= (int)$k['used'] ?> / <?= (int)$p['max_devices'] ?></td>
         <td class="right"><?php if ($k['used']): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="reset"><input type="hidden" name="key" value="<?= $k['id'] ?>"><button class="btn sm"><?= t('Reset computers') ?></button></form><?php endif; ?></td>
       </tr><?php endforeach; ?></tbody></table></div>

@@ -301,11 +301,12 @@ function status_label(string $s): string {
 }
 function product_card(array $p, int $shop = 0): string {
     $price = eff_price($p);
+    $period = price_period($p);
     $href = '/product/' . $p['id'] . ($shop ? '?shop=' . $shop : '');
     $o = '<article class="pcard"><a class="pcard-img" href="' . $href . '">' . pimg($p);
     $o .= '</a><div class="pcard-body"><a class="pcard-title" href="' . $href . '">' . e($p['title']) . '</a>';
     if (!empty($p['cat_name'])) $o .= '<div class="muted sm">' . e($p['cat_name']) . '</div>';
-    $o .= '<div class="pcard-foot"><div class="price">' . money($price) . '</div>';
+    $o .= '<div class="pcard-foot"><div class="price">' . money($price) . ($period !== '' ? ' <span class="muted sm">' . e($period) . '</span>' : '') . '</div>';
     $o .= '<form method="post" action="/do/wish">' . csrf_field() . '<input type="hidden" name="id" value="' . $p['id'] . '"><button class="icon-btn' . (wished((int)$p['id']) ? ' on' : '') . '" title="' . e(t('Watch later')) . '">' . ico('clock', 18) . '</button></form></div></div></article>';
     return $o;
 }
@@ -489,7 +490,8 @@ function place_order(int $customerId, array $lines, array $f, string $pay): int 
             $p = row('SELECT * FROM products WHERE id = ? FOR UPDATE', [$l['pid']]);
             if (!$p || $p['status'] !== 'active') throw new RuntimeException(t('“{title}” is no longer available.', ['title' => $l['title']]));
             $variants = json_decode($p['variants'] ?? '[]', true) ?: [];
-            if ($variants) {
+            if (!empty($l['renew'])) {   // one more period of a license already sold: no stock involved
+            } elseif ($variants) {
                 $ok = false;
                 foreach ($variants as &$v) if ($v['name'] === $l['variant']) { if ((int)$v['stock'] < $l['qty']) throw new RuntimeException(t('Not enough stock for “{title}”.', ['title' => $l['title']])); $v['stock'] = (int)$v['stock'] - $l['qty']; $ok = true; }
                 unset($v);
@@ -516,8 +518,8 @@ function place_order(int $customerId, array $lines, array $f, string $pay): int 
             [$fee, $rfee] = item_split($p, (float)$l['unit'], (int)$l['qty'], (bool)$reseller);
             $ag = agent_for_vendor((int)$p['vendor_id']);
             $afee = agent_cut($p, (float)$l['unit'], (int)$l['qty'], $fee, $ag);
-            q('INSERT INTO order_items (order_id, product_id, vendor_id, qty, price, commission, agent_id, agent_fee, fulfillment, item_status, reseller_id, reseller_fee, title, variant) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-              [$oid, $p['id'], $p['vendor_id'], $l['qty'], $l['unit'], $fee, $ag['id'] ?? null, $afee, $p['is_dropship'] ? 'dropship' : 'vendor', 'pending', $reseller ?: null, $rfee, $p['title'], $l['variant']]);
+            q('INSERT INTO order_items (order_id, product_id, vendor_id, qty, price, commission, agent_id, agent_fee, fulfillment, item_status, reseller_id, reseller_fee, title, variant, license_term, renew_key_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+              [$oid, $p['id'], $p['vendor_id'], $l['qty'], $l['unit'], $fee, $ag['id'] ?? null, $afee, $p['is_dropship'] ? 'dropship' : 'vendor', 'pending', $reseller ?: null, $rfee, $p['title'], $l['variant'], !empty($p['is_digital']) ? license_term($p) : null, $l['renew'] ?? null]);
             $iid = (int)$pdo->lastInsertId();
             $hooks[] = [(int)$p['vendor_id'], ['order_id' => $oid, 'item_id' => $iid, 'title' => $p['title'], 'external_id' => $p['external_id'] ?? null, 'variant' => $l['variant'], 'qty' => (int)$l['qty'], 'price' => (float)$l['unit'], 'seller_receives' => round($l['unit'] * $l['qty'] - $fee - $rfee, 2)]];
             $notify[(int)val('SELECT user_id FROM vendors WHERE id = ?', [$p['vendor_id']])][] = $p['title'];

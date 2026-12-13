@@ -149,7 +149,7 @@ label.f{display:block;margin:10px 0 0}label.f span{display:block;font-size:12px;
     <div class="it" data-price="<?= eff_price($p) ?>">
       <a class="th" href="<?= e($host . '/product/' . $pid . ($shop ? '?shop=' . $shop : '')) ?>" target="_blank" rel="noopener" style="<?= $p['image'] ? '' : 'background:hsl(' . (($pid * 47) % 360) . ' 45% 55%)' ?>"><?= $p['image'] ? '<img src="' . e($host . $p['image']) . '" alt="' . e($p['title']) . '">' : e(mb_strtoupper(mb_substr(trim($p['title']), 0, 1))) ?></a>
       <div class="bd"><b><?= e($p['title']) ?></b>
-        <div class="pr"><?= money(eff_price($p) * ($fixed ? $it['qty'] : 1)) ?></div>
+        <div class="pr"><?= money(eff_price($p) * ($fixed ? $it['qty'] : 1)) ?></div><?php if (price_period($p) !== ''): ?><span class="m"><?= e(price_period($p)) ?></span><?php endif; ?>
         <div class="ctl">
           <?php if ($vars): ?><select name="var[<?= $pid ?>]" class="v"><?php foreach ($vars as $v): if ((int)$v['stock'] < 1) continue; ?><option value="<?= e($v['name']) ?>" data-price="<?= e(eff_price($p, $v['name'])) ?>" <?= ($_POST['var'][$pid] ?? '') === $v['name'] ? 'selected' : '' ?>><?= e($v['name']) ?></option><?php endforeach; ?></select><?php endif; ?>
           <?php if ($fixed): ?><span class="m">× <?= (int)$it['qty'] ?></span><?php else: ?><input class="q" type="number" name="qty[<?= $pid ?>]" min="0" max="999" value="<?= (int)$qv ?>" aria-label="<?= e(t('Quantity')) ?>"><?php endif; ?>

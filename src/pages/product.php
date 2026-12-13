@@ -63,7 +63,8 @@ layout($p['title'], function () use ($p, $variants, $gallery, $groups, $stock, $
       <?php if ($p['short_desc']): ?><p class="muted" style="font-size:16px"><?= e($p['short_desc']) ?></p><?php endif; ?>
 
       <div class="prices">
-        <div class="r"><span class="muted"><?= t('Price') ?></span><span class="<?= $promo ? 'old' : 'big' ?>"><?= money($p['price']) ?></span></div>
+        <div class="r"><span class="muted"><?= t('Price') ?></span><span class="<?= $promo ? 'old' : 'big' ?>"><?= money($p['price']) ?></span><?php if (price_period($p) !== ''): ?> <span class="muted"><?= e(price_period($p)) ?></span><?php endif; ?></div>
+        <?php if (license_term($p) !== 'once'): ?><div class="r"><span class="muted"><?= t('Subscription') ?></span><a class="link" href="/renew/<?= $id ?>"><?= t('Renew a license') ?></a></div><?php endif; ?>
         <?php if (!empty($p['is_digital'])): ?><div class="r"><span class="muted"><?= t('Delivery') ?></span><b><?= $stock > 0 ? t('License key and download link by email') : '<span style="color:var(--bad)">' . t('Out of stock') . '</span>' ?></b></div><?php else: ?>
         <div class="r"><span class="muted"><?= t('Stock') ?></span><b><?= $stock > 0 ? e(t('{n} pc', ['n' => num($stock)])) : '<span style="color:var(--bad)">' . t('Out of stock') . '</span>' ?></b></div><?php endif; ?>
         <?php if (can_resell($u) && (int)$p['owner_uid'] !== (int)$u['id']): ?><div class="r"><span class="muted"><?= t('You earn per sale') ?></span><b style="color:var(--ok)"><?= money(reseller_earn($p)) ?></b></div><?php endif; ?>

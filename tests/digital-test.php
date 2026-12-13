@@ -31,12 +31,12 @@ foreach ([
     'CREATE TABLE agents (id INTEGER PRIMARY KEY, user_id INT, agency_fee REAL, status TEXT, webhook_url TEXT, api_secret TEXT)',
     'CREATE TABLE settings (k TEXT, v TEXT)',
     'CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id INT, body TEXT, url TEXT)',
-    'CREATE TABLE products (id INTEGER PRIMARY KEY, vendor_id INT, title TEXT, status TEXT, price REAL, promo_price REAL, stock INT, variants TEXT, is_dropship INT DEFAULT 0, external_id TEXT, is_digital INT DEFAULT 0, download_url TEXT, key_mode TEXT, max_devices INT)',
+    'CREATE TABLE products (id INTEGER PRIMARY KEY, vendor_id INT, title TEXT, status TEXT, price REAL, promo_price REAL, stock INT, variants TEXT, is_dropship INT DEFAULT 0, external_id TEXT, is_digital INT DEFAULT 0, download_url TEXT, key_mode TEXT, max_devices INT, license_term TEXT DEFAULT \'once\')',
     'CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INT, total REAL, status TEXT, name TEXT, phone TEXT, address TEXT, delivery_method TEXT, payment_method TEXT, payment_status TEXT, notes TEXT)',
-    'CREATE TABLE order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, product_id INT, vendor_id INT, qty INT, price REAL, commission REAL, agent_id INT, agent_fee REAL, fulfillment TEXT, item_status TEXT, reseller_id INT, reseller_fee REAL, title TEXT, variant TEXT)',
+    'CREATE TABLE order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, product_id INT, vendor_id INT, qty INT, price REAL, commission REAL, agent_id INT, agent_fee REAL, fulfillment TEXT, item_status TEXT, reseller_id INT, reseller_fee REAL, title TEXT, variant TEXT, license_term TEXT, renew_key_id INT, renewed_at TEXT)',
     "CREATE TABLE wallet_tx (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, amount REAL, type TEXT, status TEXT DEFAULT 'done', ref TEXT UNIQUE, note TEXT)",
     'CREATE TABLE product_signing (product_id INTEGER PRIMARY KEY, public_pem TEXT, private_pem TEXT)',
-    "CREATE TABLE license_keys (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, code TEXT, source TEXT DEFAULT 'auto', is_test INT DEFAULT 0, order_item_id INT, revoked INT DEFAULT 0, issued_at TEXT, UNIQUE(product_id, code))",
+    "CREATE TABLE license_keys (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INT, code TEXT, source TEXT DEFAULT 'auto', is_test INT DEFAULT 0, order_item_id INT, revoked INT DEFAULT 0, issued_at TEXT, license_term TEXT DEFAULT 'once', expires_at TEXT, UNIQUE(product_id, code))",
     'CREATE TABLE license_activations (id INTEGER PRIMARY KEY AUTOINCREMENT, license_id INT, device_id TEXT, UNIQUE(license_id, device_id))',
     "INSERT INTO users (id, email, name, role, lang) VALUES (1, 'admin@basebase.ru', 'Admin', 'admin', 'en'), (2, 's@x', 'Supp', 'supplier', 'en'), (5, 'b@x', 'Buyer', 'customer', 'en')",
     'INSERT INTO vendors VALUES (10, 2)',
@@ -121,6 +121,48 @@ ok(codes($b) === ['AAA-2'] && stock(2) === 0, 'the last key is sold, never twice
 ok((bool)val("SELECT 1 FROM notifications WHERE user_id = 2 AND body LIKE '%No license keys left%'"), 'the seller hears the keys ran out');
 $none = false; try { buy(2, 'cod'); } catch (RuntimeException $e) { $none = true; }
 ok($none, 'no keys, no sale');
+
+/* ---------- subscriptions ---------- */
+q("INSERT INTO products (id, vendor_id, title, status, price, stock, is_digital, download_url, key_mode, max_devices, license_term) VALUES (4, 10, 'Sub app', 'active', 200, 1000000, 1, 'https://example.com/sub.zip', 'auto', 2, 'month')");
+function keyrow(string $code): array { return row('SELECT * FROM license_keys WHERE code = ?', [$code]); }
+function near(?string $a, string $b): bool { return $a !== null && abs(strtotime($a) - strtotime($b)) < 120; }
+
+ok(add_months('2026-01-31 10:00:00', 1) === '2026-02-28 10:00:00' && add_months('2026-12-15 00:00:00', 12) === '2027-12-15 00:00:00', 'months stay inside the month');
+ok(keyrow($k[0])['expires_at'] === null, 'a one-time key never expires');
+$s = buy(4, 'cod'); confirm($s);
+$sk = codes($s)[0];
+$until = keyrow($sk)['expires_at'];
+ok(near($until, add_months(date('Y-m-d H:i:s'), 1)), 'a monthly key runs a month from confirmation');
+[$code, $res] = license_activate(4, $sk, 'pc1');
+$lic = json_decode(base64_decode($res['license']), true);
+ok($code === 200 && strtotime($lic['expires_at']) === strtotime($until) && $lic['renew_url'] === 'https://basebase.ru/renew/4?key=' . $sk, 'the license says when it ends and where to renew');
+ok(str_contains(mail_keys_block($s), '/renew/4?key=' . $sk), 'the email has the renewal link');
+
+$money = seller_money();
+$rn = license_renew_order(license_renewal_key(4, $sk), 'test');
+ok($rn > 0 && row('SELECT * FROM orders WHERE id = ?', [$rn])['payment_status'] === 'unpaid' && keyrow($sk)['expires_at'] === $until, 'a test payment cannot extend a real key');
+ok(license_renew_order(license_renewal_key(4, $sk), 'cod') === 0, 'only one renewal waits at a time');
+confirm($rn);
+$next = keyrow($sk)['expires_at'];
+ok($next === add_months($until, 1) && codes($rn) === [$sk], 'confirmation adds a month to the same key');
+ok(seller_money() > $money, 'the seller is paid for the renewal');
+digital_release($rn);
+ok(keyrow($sk)['expires_at'] === $next, 'releasing again adds nothing');
+q("UPDATE orders SET payment_status = 'refunded' WHERE id = ?", [$rn]); digital_release($rn);
+ok(keyrow($sk)['expires_at'] === $until && !keyrow($sk)['revoked'], 'a refunded renewal takes the month back and keeps the key');
+
+q("UPDATE license_keys SET expires_at = '2020-01-01 00:00:00' WHERE code = ?", [$sk]);
+$gone = license_activate(4, $sk, 'pc1');
+ok($gone[0] === 403 && $gone[1]['error'] === 'expired' && str_contains($gone[1]['renew_url'], '/renew/4?key='), 'an expired key is refused with the renewal link');
+$late = license_renew_order(license_renewal_key(4, $sk), 'cod'); confirm($late);
+ok(near(keyrow($sk)['expires_at'], add_months(date('Y-m-d H:i:s'), 1)) && license_activate(4, $sk, 'pc1')[0] === 200, 'a late renewal runs from today');
+
+$tc = license_new(4, true, null, 'month');
+q("UPDATE license_keys SET expires_at = '2020-01-01 00:00:00' WHERE code = ?", [$tc]);
+license_renew_order(license_renewal_key(4, $tc), 'test');
+ok(!license_expired(keyrow($tc)), 'the seller can try renewal with a test key');
+ok(license_renewal_key(1, $k[0]) === null && license_renewal_key(4, 'BB-NOPE') === null, 'nothing to renew for one-time or unknown keys');
+ok(str_contains(license_ai_prompt(4), 'monthly subscription') && str_contains(license_ai_prompt(4), 'renew_url'), 'the AI instructions cover renewal');
 
 /* ---------- ordinary products are untouched ---------- */
 $p = buy(3, 'cod');

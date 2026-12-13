@@ -46,7 +46,7 @@ if (!empty($seg[2])) {
     }
 
     $isDigital = digital_order($oid);
-    $digitalItems = array_column(rows('SELECT oi.id FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? AND p.is_digital = 1', [$oid]), 'id', 'id');
+    $digitalItems = array_column(rows('SELECT oi.id, oi.renew_key_id FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? AND p.is_digital = 1', [$oid]), null, 'id');
     $keys = digital_order_keys($oid);
     $canEdit = fn($i) => $isAdmin || (!isset($digitalItems[$i['id']]) && (int)$i['vendor_id'] === $vid);
     $canPay = $isAdmin || (!$isDigital && array_filter($items, fn($i) => (int)$i['vendor_id'] === $vid));
@@ -63,9 +63,10 @@ if (!empty($seg[2])) {
           <?php /* keys: for the buyer, the administrator and the seller of the item, not for a blogger */
           if (isset($digitalItems[$i['id']]) && ($isCust || $isAdmin || (int)$i['vendor_id'] === $vid)): $k = $keys[$i['id']] ?? null; ?>
             <div class="notice" style="margin:0 0 12px"><?php if ($k): ?><b><?= $k['test'] ? t('Test license key') : t('License key') ?></b>
-              <?php foreach ($k['keys'] as $code): ?><div class="row" style="gap:8px;align-items:center;margin-top:6px"><code style="flex:none"><?= e($code) ?></code><button type="button" class="btn sm" style="flex:none" data-copy="<?= e($code) ?>"><?= t('Copy') ?></button></div><?php endforeach; ?>
+              <?php foreach ($k['keys'] as $code): ?><div class="row" style="gap:8px;align-items:center;margin-top:6px"><code style="flex:none"><?= e($code) ?></code><button type="button" class="btn sm" style="flex:none" data-copy="<?= e($code) ?>"><?= t('Copy') ?></button></div>
+                <?php if ($k['until'][$code]): ?><div class="sm" style="margin-top:4px"><?= e(t('Valid until {date}', ['date' => license_date($k['until'][$code])])) ?> · <a class="link" href="<?= e(license_renew_url($k['product'], $code)) ?>"><?= t('Renew') ?></a></div><?php endif; ?><?php endforeach; ?>
               <?php if ($k['url'] !== ''): ?><a class="btn gold sm" style="margin-top:10px" href="<?= e($k['url']) ?>" target="_blank" rel="noopener noreferrer"><?= ico('upload', 14) ?> <?= t('Download') ?></a><?php endif; ?>
-            <?php else: ?><?= $o['payment_status'] === 'refunded' ? t('The license key was cancelled.') : t('The license key appears here after the payment is confirmed.') ?><?php endif; ?></div>
+            <?php else: ?><?= $o['payment_status'] === 'refunded' ? t('The license key was cancelled.') : ($digitalItems[$i['id']]['renew_key_id'] ? t('The license is extended after the payment is confirmed.') : t('The license key appears here after the payment is confirmed.')) ?><?php endif; ?></div>
           <?php endif; ?><?php endforeach; ?>
         <div class="row" style="justify-content:flex-end;font:700 20px var(--fd);padding-top:14px"><?= money($sum) ?></div>
       </section>

@@ -119,7 +119,10 @@ function mail_keys_block(int $oid): string {
     $html = '';
     foreach (digital_order_keys($oid) as $iid => $k) {
         $html .= '<div style="margin-top:16px;padding:14px;background:#faf8f3;border-radius:10px"><b>' . e($titles[$iid] ?? '') . '</b><br><span style="color:#6c707c">' . e($k['test'] ? t('Test license key') : t('License key')) . '</span>';
-        foreach ($k['keys'] as $code) $html .= '<br><code style="font-size:16px">' . e($code) . '</code>';
+        foreach ($k['keys'] as $code) {
+            $html .= '<br><code style="font-size:16px">' . e($code) . '</code>';
+            if ($k['until'][$code]) $html .= '<br><span style="color:#6c707c">' . e(t('Valid until {date}', ['date' => license_date($k['until'][$code])])) . '</span> · <a href="' . e(license_renew_url($k['product'], $code)) . '">' . e(t('Renew')) . '</a>';
+        }
         if ($k['url'] !== '') $html .= '<br><a href="' . e($k['url']) . '">' . e(t('Download')) . '</a>';
         $html .= '</div>';
     }
