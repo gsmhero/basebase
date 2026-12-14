@@ -114,6 +114,13 @@ $vid = (int)$s['vid'];
 /* GET /sellers/{id} */
 if ($sub === '' && $method === 'GET') api_out(['seller_id' => (int)$s['id'], 'email' => $s['email'], 'name' => $s['name'], 'shop_name' => $s['shop_name'], 'shop_url' => site_url() . '/shop/' . $s['slug']]);
 
+/* PATCH /sellers/{id} — rename the shop */
+if ($sub === '' && $method === 'PATCH') {
+    require ROOT . '/src/api_shop.php';
+    [$code, $answer] = api_rename_shop($vid, $in);
+    api_out($answer, $code);
+}
+
 /* ----- blog and sets ----- */
 if (($sub === 'posts' || $sub === 'sets') && ($seg[6] ?? '') === '') {
     require ROOT . '/src/api_blog.php';
