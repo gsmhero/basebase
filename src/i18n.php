@@ -140,7 +140,7 @@ function ago(string $ts): string {
 
 /** Strings the browser scripts need (exported to window.BB_I18N by the layout). */
 const JS_STRINGS = [
-    'Copied ✓', 'Something went wrong. Please try again.', 'Without a promo price the whole price goes to you.',
+    'Copied ✓', 'Something went wrong. Please try again.', 'Enlarge image', 'Close', 'Previous image', 'Next image', 'Without a promo price the whole price goes to you.',
     'Direct sale: you receive {you} · platform {fee}. Via a blogger: you receive {promo} · blogger {blogger} · platform {fee}.',
 ];
 function js_i18n(): string {

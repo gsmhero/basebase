@@ -6,11 +6,57 @@
   // mobile nav
   $('#burger')?.addEventListener('click', () => $('#nav').classList.toggle('open'));
 
-  // product gallery
-  $$('.gal-th button').forEach(b => b.addEventListener('click', () => {
-    $('.gal-main').innerHTML = '<img src="' + b.dataset.src + '" alt="">';
-    $$('.gal-th button').forEach(x => x.classList.toggle('on', x === b));
-  }));
+  // product gallery: thumbnails swap the main picture, a click on the picture opens it full screen
+  const main = $('.gal-main');
+  if (main) {
+    const thumbs = $$('.gal-th button');
+    const srcs = thumbs.length ? thumbs.map(b => b.dataset.src) : $$('img', main).map(i => i.getAttribute('src'));
+    const alt = $('img', main)?.alt || '';
+    let cur = 0, box, big, count, startX = null;
+    const clickable = () => {
+      const on = !!$('img', main);
+      main.classList.toggle('zoom', on);
+      if (on) { main.tabIndex = 0; main.setAttribute('role', 'button'); main.setAttribute('aria-label', T('Enlarge image')); }
+    };
+    const pick = i => {
+      cur = (i + srcs.length) % srcs.length;
+      const im = new Image(); im.src = srcs[cur]; im.alt = alt; main.replaceChildren(im);
+      thumbs.forEach((x, n) => x.classList.toggle('on', n === cur));
+      clickable();
+      if (box) { big.src = srcs[cur]; count.textContent = (cur + 1) + ' / ' + srcs.length; }
+    };
+    const build = () => {
+      box = document.createElement('dialog'); box.className = 'lb';
+      big = new Image(); big.alt = alt;
+      count = document.createElement('span'); count.className = 'lb-n';
+      const btn = (cls, text, label, fn) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.setAttribute('aria-label', T(label));
+        b.addEventListener('click', fn); return b;
+      };
+      box.append(big, btn('lb-x', '×', 'Close', () => box.close()));
+      if (srcs.length > 1) box.append(btn('lb-prev', '‹', 'Previous image', () => pick(cur - 1)), btn('lb-next', '›', 'Next image', () => pick(cur + 1)), count);
+      box.addEventListener('click', e => { if (e.target === box) box.close(); });
+      box.addEventListener('keydown', e => {
+        if (srcs.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); pick(cur + (e.key === 'ArrowRight' ? 1 : -1)); }
+      });
+      box.addEventListener('touchstart', e => { startX = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+      box.addEventListener('touchend', e => {
+        const dx = startX === null ? 0 : e.changedTouches[0].clientX - startX;
+        if (srcs.length > 1 && Math.abs(dx) > 50) pick(cur + (dx < 0 ? 1 : -1));
+      }, { passive: true });
+      document.body.append(box);
+    };
+    const open = () => {
+      const shown = $('img', main); if (!shown) return;
+      if (!box) build();
+      pick(Math.max(0, srcs.indexOf(shown.getAttribute('src'))));
+      box.showModal();
+    };
+    main.addEventListener('click', open);
+    main.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    thumbs.forEach((b, n) => b.addEventListener('click', () => pick(n)));
+    clickable();
+  }
 
   // quantity steppers
   $$('.qty').forEach(q => {

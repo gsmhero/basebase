@@ -376,7 +376,7 @@ function layout(string $title, callable $body, array $opt = []): void {
     <div class="auth">
       <?= lang_switcher() ?>
       <?php if ($u): ?>
-        <a class="btn sm dark" href="/cabinet"><?= ico('user', 16) ?> <?= e($u['name'] ?: t('Cabinet')) ?></a>
+        <a class="btn sm dark" href="/cabinet" title="<?= e($u['name'] ?: t('Cabinet')) ?>"><?= ico('user', 16) ?> <span class="uname"><?= e($u['name'] ?: t('Cabinet')) ?></span></a>
       <?php else: ?>
         <a class="link" href="/login"><?= t('Login') ?></a><a class="btn sm dark" href="/register"><?= t('Register') ?></a>
       <?php endif; ?>

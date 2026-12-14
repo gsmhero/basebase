@@ -146,6 +146,16 @@ input[type=checkbox],input[type=radio]{width:auto}
 .gal-th{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
 .gal-th button{padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;aspect-ratio:1;cursor:pointer;background:var(--soft)}
 .gal-th button.on{border-color:var(--accent)} .gal-th img{width:100%;height:100%;object-fit:cover}
+.gal-main.zoom{cursor:zoom-in}
+.lb{position:fixed;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;margin:0;padding:0;border:0;background:rgba(10,10,12,.95);color:#fff;overflow:hidden}
+.lb[open]{display:flex;align-items:center;justify-content:center}
+.lb img{max-width:calc(100% - 32px);max-height:calc(100% - 128px);object-fit:contain}
+.lb button{position:absolute;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:28px;line-height:1;cursor:pointer}
+.lb button:hover{background:rgba(255,255,255,.3)}
+.lb .lb-x{top:12px;right:12px}
+.lb .lb-prev,.lb .lb-next{top:50%;margin-top:-22px} .lb .lb-prev{left:10px} .lb .lb-next{right:10px}
+.lb-n{position:absolute;left:0;right:0;bottom:18px;text-align:center;font-size:14px}
+html:has(.lb[open]){overflow:hidden}
 .pdp h1{font-size:clamp(26px,3.4vw,40px)}
 .prices{display:grid;gap:10px;margin:22px 0;padding:20px;border-radius:var(--r);background:var(--card);border:1px solid var(--line)}
 .prices .r{display:flex;justify-content:space-between;align-items:baseline}
@@ -300,6 +310,7 @@ input[type=checkbox],input[type=radio]{width:auto}
   .grid2,.grid3{grid-template-columns:1fr}.ed-rep .rep-row{grid-template-columns:1fr 1fr}
 }
 @media (max-width:520px){.auth .link{display:none}.pgrid{grid-template-columns:repeat(2,1fr);gap:12px}.pcard-body{padding:10px 12px 12px}.price{font-size:15px}.tool{width:36px}.line{grid-template-columns:64px 1fr}.line>:last-child{grid-column:1/-1}.line .th{width:64px;height:64px}}
+@media (max-width:440px){.auth .uname{display:none}}
 .payopt{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:6px 0;cursor:pointer;font-size:15px}.payopt>*{flex:0 0 auto;min-width:0}.payopt input{margin:0}
 
 /* product importer */
