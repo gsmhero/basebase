@@ -110,6 +110,10 @@ Events (`data` always contains `seller_id`):
 | `message.received` | `from_user_id, from_name, body, product_id` |
 | `wallet.credited` | `amount, type, note, balance` |
 
+### 5.1 Messages in both directions (Sysfera Messenger)
+
+A buyer's message to a seller arrives as `message.received` (`seller_id` is the seller's Basebase user). The partner site shows it in its own messenger as a conversation with the sender, identified as `bb<from_user_id>` (for example `bb12`), with `from_name` as the name and a link to the product when `product_id` is set. The seller's answer in that conversation is sent back with `POST /sellers/{seller_id}/messages { to_user_id: <from_user_id>, body }`, so the buyer reads it in the Basebase messenger like any other message. Replies sent to a buyer who no longer exists (`422`) are dropped; any other error is retried. Messages the seller writes inside Basebase are not copied to the partner site.
+
 ## 6. Commission (implemented)
 
 All percentages are of the **margin = price − promo price** per unit.
