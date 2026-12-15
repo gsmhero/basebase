@@ -37,7 +37,7 @@ HTTPS only. JSON bodies (UTF-8). Errors: `{ "error": "code", "message": "…" }`
 | Method & path | Purpose |
 |---|---|
 | `GET /ping` | Check credentials → `{ ok, agent_id, agency_fee, platform_commission, time }`. |
-| `GET /categories` | Category tree `[{ id, name, name_ru, children: [{ id, name, name_ru }] }]` for `category_id` / `category` in products. `name` is English, `name_ru` Russian (may be null); `category` accepts either. |
+| `GET /categories` | `{ categories: [{ id, name, name_ru, children: [{ id, name, name_ru }] }] }`, only the categories buyers can choose, in their display order. `name` is English, `name_ru` Russian (may be null). An `id` never changes and is never reused. |
 | `POST /sellers` | Create a managed seller account `{ email, name, shop_name, phone, external_id }` → `201 { seller_id, shop_slug, created: true }`. Linked to the calling Agent. Idempotent by `external_id` (`200 … created:false`). `409 email_taken` if the email already has a Basebase account. The seller receives an email with a "set password" link. |
 | `GET /agent/wallet` | The Agent's own balance (Agency fee) and last transactions, read-only. |
 | `GET /sellers/{seller_id}` | Seller summary + shop URL. |
@@ -55,6 +55,8 @@ HTTPS only. JSON bodies (UTF-8). Errors: `{ "error": "code", "message": "…" }`
 | `POST /sellers/{seller_id}/messages` | Reply `{ to_user_id, body }` (acts under the seller's shop name). |
 
 ### 4.1 Product payload
+
+Category: send `category_id` (from `GET /categories`) and, for older servers, `category` (a name, either language; former names still match). An id whose category was deleted follows its products to the new one. If neither matches, or both are left out, an existing product **keeps its category**, a new one has none, and the response has `category_unknown: true` when something was sent. Every product response carries the resulting `category_id`.
 
 ```json
 {

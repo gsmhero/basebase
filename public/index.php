@@ -35,7 +35,7 @@ elseif ($page === 'cabinet') {
     if (in_array($sub, ['dash', 'products', 'digital', 'collection', 'orders', 'stats', 'messenger', 'profile', 'settings', 'notifications', 'blog', 'team', 'agent', 'import', 'shop'], true)) $file = "$pages/cabinet/$sub.php";
 } elseif ($page === 'admin') {
     $sub = $seg[1] ?? 'users';
-    if (in_array($sub, ['users', 'seed', 'mail', 'agents', 'content'], true)) $file = "$pages/admin/$sub.php";
+    if (in_array($sub, ['users', 'seed', 'mail', 'agents', 'content', 'categories'], true)) $file = "$pages/admin/$sub.php";
 }
 
 if (!$file || !is_file($file)) {

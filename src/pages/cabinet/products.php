@@ -86,6 +86,7 @@ if (is_post()) {
 
 $vals = $p ?? ['title' => '', 'short_desc' => '', 'description' => '', 'price' => '', 'promo_price' => '', 'stock' => 0, 'reseller_pct' => 15, 'category_id' => 0, 'sku' => '', 'status' => 'active', 'image' => '', 'gallery' => '[]', 'attrs' => '[]', 'variants' => '[]'];
 $vals = array_merge($vals, array_intersect_key($_POST, $vals));
+$tree = categories_tree(false, (int)$vals['category_id']);   // a hidden category stays selectable on the product that has it
 $attrs = json_decode($p['attrs'] ?? '[]', true) ?: []; $variants = json_decode($p['variants'] ?? '[]', true) ?: []; $gallery = json_decode($p['gallery'] ?? '[]', true) ?: [];
 
 layout($p ? t('Edit product') : t('Add product'), function () use ($p, $vals, $tree, $attrs, $variants, $gallery) { ?>

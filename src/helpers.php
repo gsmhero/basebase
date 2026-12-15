@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/digital.php';
+require_once __DIR__ . '/categories.php';
 
 /* ---------- basics ---------- */
 function e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -154,8 +155,15 @@ function category_label(int $id, string $fallback = ''): string {
     $all ??= array_column(rows('SELECT * FROM categories'), null, 'id');
     return isset($all[$id]) ? cat_label($all[$id]) : $fallback;
 }
-function categories_tree(): array {
-    $all = rows('SELECT * FROM categories ORDER BY id');
+/** Top-level categories with their children. Hidden ones are left out unless $all, or it is the product's own ($keep). */
+function categories_tree(bool $all = false, int $keep = 0): array {
+    $list = rows('SELECT * FROM categories ORDER BY position, id');
+    if (!$all) {
+        $parentOfKept = 0;
+        foreach ($list as $c) if ((int)$c['id'] === $keep) $parentOfKept = (int)$c['parent_id'];
+        $list = array_filter($list, fn($c) => empty($c['hidden']) || (int)$c['id'] === $keep || (int)$c['id'] === $parentOfKept);
+    }
+    $all = $list;
     $tree = [];
     foreach ($all as $c) if (!$c['parent_id']) $tree[$c['id']] = $c + ['children' => []];
     foreach ($all as $c) if ($c['parent_id'] && isset($tree[$c['parent_id']])) $tree[$c['parent_id']]['children'][] = $c;
@@ -433,6 +441,7 @@ const CABINET_MENU_ORDER = [
     'users',       // Users manager   (admin only)
     'agents',      // Agents manager  (admin only)
     'content',     // Site pages      (admin only)
+    'categories',  // Categories      (admin only)
     'settings',    // Settings
     'agent',       // Partner site    (agent accounts)
 ];
@@ -455,7 +464,7 @@ function cabinet_menu_items(array $u): array {
     if ($shop && !$sub) $m['team'] = ['/cabinet/team', 'users', N_('Team')];
     if (!$sub) $m['settings'] = ['/cabinet/settings', 'settings', N_('Settings')];
     if ($u['role'] === 'agent' && !$sub) $m['agent'] = ['/cabinet/agent', 'share', N_('Partner site')];
-    if ($u['role'] === 'admin') { $m['users'] = ['/admin/users', 'users', N_('Users manager')]; $m['agents'] = ['/admin/agents', 'share', N_('Agents manager')]; $m['content'] = ['/admin/content', 'edit', N_('Site pages')]; }
+    if ($u['role'] === 'admin') { $m['categories'] = ['/admin/categories', 'layers', N_('Categories')]; $m['users'] = ['/admin/users', 'users', N_('Users manager')]; $m['agents'] = ['/admin/agents', 'share', N_('Agents manager')]; $m['content'] = ['/admin/content', 'edit', N_('Site pages')]; }
     return $m;
 }
 

@@ -69,7 +69,7 @@ function api_variants($v): array {
     return $out;
 }
 function api_product_json(array $p): array {
-    return ['product_id' => (int)$p['id'], 'external_id' => $p['external_id'], 'status' => $p['status'], 'url' => site_url() . '/product/' . $p['id']];
+    return ['product_id' => (int)$p['id'], 'external_id' => $p['external_id'], 'status' => $p['status'], 'category_id' => !empty($p['category_id']) ? (int)$p['category_id'] : null, 'url' => site_url() . '/product/' . $p['id']];
 }
 
 /* ---------- routing ---------- */
@@ -142,9 +142,9 @@ if ($sub === 'products' && $sub2 !== '') {
         $promo = (float)($in['promo_price'] ?? 0); $promo = ($promo > 0 && $promo < $price) ? $promo : null;
         $variants = api_variants($in['variants'] ?? []);
         $stock = $variants ? array_sum(array_column($variants, 'stock')) : max(0, (int)($in['stock'] ?? 0));
-        $cat = null;
-        if (!empty($in['category_id']) && val('SELECT 1 FROM categories WHERE id = ?', [(int)$in['category_id']])) $cat = (int)$in['category_id'];
-        elseif (!empty($in['category'])) $cat = (int)val('SELECT id FROM categories WHERE LOWER(name) = LOWER(?) OR LOWER(name_ru) = LOWER(?) ORDER BY parent_id DESC LIMIT 1', [api_str($in['category'], 120), api_str($in['category'], 120)]) ?: null;
+        $cat = category_resolve((int)($in['category_id'] ?? 0), api_str($in['category'] ?? '', 120));
+        $catUnknown = $cat === null && (!empty($in['category_id']) || api_str($in['category'] ?? '', 120) !== '');
+        if ($cat === null && $p) $cat = $p['category_id'] !== null ? (int)$p['category_id'] : null;   // never wipe what the product has
         $attrs = [];
         $fields = $in['fields'] ?? [];
         if (is_array($fields)) foreach ($fields as $k => $f) {
@@ -165,7 +165,7 @@ if ($sub === 'products' && $sub2 !== '') {
         $data = [$title, $short, $desc, $price, $promo, $stock, $cat, api_str($in['sku'] ?? '', 80) ?: null, $status, $image, json_encode($gallery), json_encode($attrs, JSON_UNESCAPED_UNICODE), $variants ? json_encode($variants, JSON_UNESCAPED_UNICODE) : null, $hash];
         if ($p) { q('UPDATE products SET title=?, short_desc=?, description=?, price=?, promo_price=?, stock=?, category_id=?, sku=?, status=?, image=?, gallery=?, attrs=?, variants=?, ext_img_hash=? WHERE id=?', [...$data, $p['id']]); $pid = (int)$p['id']; $created = false; }
         else { q('INSERT INTO products (title, short_desc, description, price, promo_price, stock, category_id, sku, status, image, gallery, attrs, variants, ext_img_hash, vendor_id, external_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [...$data, $vid, $ext]); $pid = (int)db()->lastInsertId(); $created = true; }
-        api_out(api_product_json(row('SELECT * FROM products WHERE id = ?', [$pid])) + ['created' => $created, 'images_requested' => count($urls), 'images_saved' => $image ? 1 + count($gallery) : 0], $created ? 201 : 200);
+        api_out(api_product_json(row('SELECT * FROM products WHERE id = ?', [$pid])) + ['created' => $created, 'category_unknown' => $catUnknown, 'images_requested' => count($urls), 'images_saved' => $image ? 1 + count($gallery) : 0], $created ? 201 : 200);
     }
     if (!$p) api_err('not_found', 'Product not found.', 404);
 

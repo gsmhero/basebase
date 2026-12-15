@@ -93,7 +93,7 @@ if (is_post()) {
 $vals = $p ?? ['title' => '', 'short_desc' => '', 'description' => '', 'price' => '', 'promo_price' => '', 'category_id' => digital_category_id(), 'sku' => '', 'status' => 'draft', 'image' => '', 'gallery' => '[]', 'attrs' => '[]', 'download_url' => '', 'key_mode' => 'auto', 'max_devices' => 2, 'license_term' => 'once'];
 $vals = array_merge($vals, array_intersect_key($_POST, $vals));
 $attrs = json_decode($p['attrs'] ?? '[]', true) ?: []; $gallery = json_decode($p['gallery'] ?? '[]', true) ?: [];
-$tree = categories_tree();
+$tree = categories_tree(false, (int)$vals['category_id']);
 $keys = $p ? rows('SELECT k.*, (SELECT COUNT(*) FROM license_activations a WHERE a.license_id = k.id) used FROM license_keys k WHERE k.product_id = ? ORDER BY CASE WHEN k.issued_at IS NULL THEN 1 ELSE 0 END, k.issued_at DESC, k.id DESC LIMIT 200', [$p['id']]) : [];
 
 layout($p ? t('Edit digital product') : t('Add new digital product'), function () use ($p, $vals, $tree, $attrs, $gallery, $keys) { ?>

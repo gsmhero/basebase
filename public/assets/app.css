@@ -313,6 +313,11 @@ html:has(.lb[open]){overflow:hidden}
 @media (max-width:440px){.auth .uname{display:none}}
 .payopt{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:6px 0;cursor:pointer;font-size:15px}.payopt>*{flex:0 0 auto;min-width:0}.payopt input{margin:0}
 
+.cat-row{padding:14px 0;border-bottom:1px solid var(--line)}.cat-row:last-child{border-bottom:0}.cat-row.sub{padding-left:28px}
+.cat-fields{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.cat-fields .fld{flex:1 1 150px;margin:0}.cat-fields .cat-pos{flex:0 0 80px}
+.cat-hide{display:flex;align-items:center;gap:6px;padding-bottom:10px;font-size:14px}
+.cat-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:8px}.cat-del{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}.cat-del select{width:auto}
+
 /* product importer */
 .imp-up{display:grid;gap:14px;margin-bottom:22px}
 .imp-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}

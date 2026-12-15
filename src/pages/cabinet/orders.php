@@ -97,7 +97,7 @@ if ($st === 'active') $w[] = "oi.item_status IN ('pending','prepare','shipped','
 elseif (isset($statuses[$st])) { $w[] = 'oi.item_status = ?'; $a[] = $st; }
 $orders = rows('SELECT o.id, o.created_at, o.name, o.payment_status, o.delivery_method, o.notes, SUM(oi.qty) qty, SUM(oi.price*oi.qty) total, MIN(oi.item_status) st
    FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE ' . implode(' AND ', $w) . ' GROUP BY o.id, o.created_at, o.name, o.payment_status, o.delivery_method, o.notes ORDER BY o.id DESC LIMIT 100', $a);
-$tree = categories_tree();
+$tree = categories_tree(true);
 layout(can_supply($u) ? t('Orders manager') : t('My orders'), function () use ($orders, $statuses, $from, $to, $cat, $st, $tree, $u) { ?>
 <div class="card-h"><h2 style="margin:0"><?= can_supply($u) ? t('Orders manager') : t('My orders') ?></h2></div>
 <form class="card row" method="get" style="align-items:flex-end">

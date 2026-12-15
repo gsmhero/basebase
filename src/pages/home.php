@@ -4,7 +4,7 @@ $stats = [
     t('Shops & bloggers') => (int)val("SELECT COUNT(*) FROM vendors WHERE status='active'"),
     t('Orders') => (int)val('SELECT COUNT(*) FROM orders'),
 ];
-$cats = rows('SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.status="active" AND (p.category_id=c.id OR p.category_id IN (SELECT id FROM categories WHERE parent_id=c.id))) n FROM categories c WHERE c.parent_id IS NULL ORDER BY c.id');
+$cats = rows('SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.status="active" AND (p.category_id=c.id OR p.category_id IN (SELECT id FROM categories WHERE parent_id=c.id))) n FROM categories c WHERE c.parent_id IS NULL AND c.hidden = 0 ORDER BY c.position, c.id');
 $new = rows("SELECT p.*, c.name cat_name FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.status='active' ORDER BY p.id DESC LIMIT 8");
 $shops = rows("SELECT v.*, u.name, (SELECT COUNT(*) FROM collection_items ci WHERE ci.vendor_id=v.id) n FROM vendors v JOIN users u ON u.id=v.user_id WHERE v.status='active' AND u.role IN ('vendor','admin') ORDER BY n DESC, v.id DESC LIMIT 4");
 $icons = ['grid', 'zap', 'home', 'tag', 'users', 'truck'];
