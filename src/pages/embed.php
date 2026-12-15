@@ -106,6 +106,7 @@ $posted = fn($k, $d = '') => e($_POST[$k] ?? $d);
 body{margin:0;background:transparent;color:#15171e;font:400 14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 .w{background:#fff;border:1px solid #e8e5dc;border-radius:14px;overflow:hidden;max-width:720px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;padding:12px}
+.grid:has(>.it:only-child){grid-template-columns:minmax(190px,280px);justify-content:center}   /* one product: in the middle of the block */
 .it{display:flex;flex-direction:column;border:1px solid #e8e5dc;border-radius:12px;overflow:hidden;background:#fff}
 .th{display:grid;place-items:center;aspect-ratio:1/1;background:#f0ede5;font:700 44px system-ui;color:#fff;overflow:hidden}
 .th img{width:100%;height:100%;object-fit:cover}
