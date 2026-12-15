@@ -27,7 +27,8 @@ $pages = ROOT . '/src/pages';
 
 $simple = ['home', 'faq', 'howto', 'about', 'disclaimer', 'privacy', 'cookies', 'blogs', 'login', 'register', 'logout', 'cart', 'watch', 'product', 'shop', 'set', 'do', 'blog', 'invite', 'embed', 'reset', 'renew'];
 $file = null;
-if ($page === 'products') $file = "$pages/catalog.php";
+if ($page === 'sitemap.xml' || $page === 'robots.txt') $file = "$pages/sitemap.php";
+elseif ($page === 'products') $file = "$pages/catalog.php";
 elseif ($page === 'api') $file = ROOT . '/src/api.php';
 elseif (in_array($page, $simple, true)) $file = "$pages/$page.php";
 elseif ($page === 'cabinet') {

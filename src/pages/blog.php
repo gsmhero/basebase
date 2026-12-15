@@ -8,6 +8,8 @@ if (!$post || ($post['status'] !== 'published' && !$isOwner)) {
     layout(t('Not found'), fn() => print('<section class="wrap empty"><h2>' . t('Post not found') . '</h2><a class="btn dark" href="/blogs">' . t('All posts') . '</a></section>'));
     exit;
 }
+seo_redirect(seo_path('blog', $id, (string)$post['title']));
+if ($post['status'] !== 'published') $GLOBALS['seo'] = ['noindex' => true];
 if (empty($_SESSION['seen_post'][$id])) { q('UPDATE posts SET views = views + 1 WHERE id = ?', [$id]); $_SESSION['seen_post'][$id] = 1; }
 
 $vid = (int)$post['vendor_id'];

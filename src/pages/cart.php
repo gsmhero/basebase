@@ -44,8 +44,8 @@ layout(t('Cart'), function () use ($lines, $total, $u, $err) { ?>
     <div class="card">
       <?php foreach ($lines as $l): ?>
       <div class="line">
-        <a class="th" href="/product/<?= $l['pid'] ?>"><?= pimg(['id' => $l['pid'], 'title' => $l['title'], 'image' => $l['image']]) ?></a>
-        <div><a href="/product/<?= $l['pid'] ?>"><b><?= e($l['title']) ?></b></a><?php if ($l['variant'] !== ''): ?><div class="muted sm"><?= e($l['variant']) ?></div><?php endif; ?><div class="muted sm"><?= e(t('{price} each', ['price' => money($l['unit'])])) ?> <?= e(price_period($l)) ?></div></div>
+        <a class="th" href="<?= e(product_path(['id' => $l['pid'], 'title' => $l['title']])) ?>"><?= pimg(['id' => $l['pid'], 'title' => $l['title'], 'image' => $l['image']]) ?></a>
+        <div><a href="<?= e(product_path(['id' => $l['pid'], 'title' => $l['title']])) ?>"><b><?= e($l['title']) ?></b></a><?php if ($l['variant'] !== ''): ?><div class="muted sm"><?= e($l['variant']) ?></div><?php endif; ?><div class="muted sm"><?= e(t('{price} each', ['price' => money($l['unit'])])) ?> <?= e(price_period($l)) ?></div></div>
         <div class="row" style="flex-wrap:nowrap;align-items:center;justify-content:flex-end">
           <form method="post" action="/do/cart-set" data-autosubmit><?= csrf_field() ?><input type="hidden" name="id" value="<?= $l['id'] ?>"><div class="qty"><button type="button" data-d="-">−</button><input name="qty" type="number" value="<?= $l['qty'] ?>" min="1"><button type="button" data-d="+">+</button></div></form>
           <b style="min-width:90px;text-align:right"><?= money($l['sum']) ?></b>

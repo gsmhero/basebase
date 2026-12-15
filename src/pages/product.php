@@ -8,6 +8,7 @@ if (!$p || ($p['status'] !== 'active' && !$isOwner)) {
     layout(t('Not found'), fn() => print('<section class="wrap empty"><h2>' . t('Product not found') . '</h2><a class="btn dark" href="/products">' . t('Back to catalog') . '</a></section>'));
     exit;
 }
+seo_redirect(product_path($p));   // /product/47 and an old title both lead to the current address
 if (empty($_SESSION['seen'][$id])) { q('UPDATE products SET views = views + 1 WHERE id = ?', [$id]); $_SESSION['seen'][$id] = 1; }
 
 $shop = (int)($_GET['shop'] ?? 0);
@@ -22,13 +23,20 @@ $path = category_path($p['category_id'] ? (int)$p['category_id'] : null);
 $revs = rows('SELECT r.*, u.name FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.product_id = ? ORDER BY r.id DESC LIMIT 30', [$id]);
 $collected = $u && $u['vid'] ? (bool)val('SELECT 1 FROM collection_items WHERE vendor_id = ? AND product_id = ?', [$u['vid'], $id]) : false;
 $myReview = $u ? row('SELECT * FROM reviews WHERE product_id = ? AND user_id = ?', [$id, $u['id']]) : null;
-$shareUrl = (!empty($_SERVER['HTTPS']) ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'www.basebase.ru') . '/product/' . $id . ($u && can_resell($u) && $u['vid'] ? '?shop=' . $u['vid'] : '');
+$shareUrl = (!empty($_SERVER['HTTPS']) ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'www.basebase.ru') . product_path($p) . ($u && can_resell($u) && $u['vid'] ? '?shop=' . $u['vid'] : '');
+$GLOBALS['seo'] = ['canonical' => product_path($p), 'type' => 'product', 'image' => (string)($p['image'] ?? ''), 'jsonld' => array_filter([
+    '@context' => 'https://schema.org', '@type' => 'Product', 'name' => $p['title'], 'sku' => ($p['sku'] ?? '') ?: null,
+    'description' => trim(preg_replace('/\s+/', ' ', strip_tags((string)($p['short_desc'] ?: $p['description'] ?? '')))) ?: null,
+    'image' => ($p['image'] ?? '') ? (preg_match('~^https?://~', $p['image']) ? $p['image'] : site_url() . '/' . ltrim($p['image'], '/')) : null,
+    'offers' => ['@type' => 'Offer', 'priceCurrency' => 'RUB', 'price' => number_format(eff_price($p), 2, '.', ''), 'url' => site_url() . product_path($p),
+        'availability' => $stock > 0 || !empty($p['digital']) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'],
+])];
 $groups = [];
 foreach ($attrs as $a) $groups[$a['section'] ?: t('Specifications')][] = $a;
 
 layout($p['title'], function () use ($p, $variants, $gallery, $groups, $stock, $promo, $ref, $path, $rn, $ravg, $revs, $collected, $myReview, $u, $isOwner, $shop, $shareUrl, $id) { ?>
 <div class="wrap">
-  <div class="crumbs" style="margin-top:24px"><a href="/products"><?= t('Products') ?></a><?php foreach ($path as $c): ?> / <a href="/products?cat=<?= $c['id'] ?>"><?= e(cat_label($c)) ?></a><?php endforeach; ?></div>
+  <div class="crumbs" style="margin-top:24px"><a href="/products"><?= t('Products') ?></a><?php foreach ($path as $c): ?> / <a href="<?= e(category_url($c)) ?>"><?= e(cat_label($c)) ?></a><?php endforeach; ?></div>
   <div class="pdp">
     <div>
       <div class="gal-main"><?= pimg($p) ?></div>

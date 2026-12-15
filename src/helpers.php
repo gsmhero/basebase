@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/digital.php';
 require_once __DIR__ . '/categories.php';
+require_once __DIR__ . '/seo.php';
 
 /* ---------- basics ---------- */
 function e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -320,7 +321,7 @@ function status_label(string $s): string {
 function product_card(array $p, int $shop = 0): string {
     $price = eff_price($p);
     $period = price_period($p);
-    $href = '/product/' . $p['id'] . ($shop ? '?shop=' . $shop : '');
+    $href = product_path($p, $shop);
     $o = '<article class="pcard"><a class="pcard-img" href="' . $href . '">' . pimg($p);
     $o .= '</a><div class="pcard-body"><a class="pcard-title" href="' . $href . '">' . e($p['title']) . '</a>';
     if (!empty($p['cat_name'])) $o .= '<div class="muted sm">' . e(category_label((int)($p['category_id'] ?? 0), $p['cat_name'])) . '</div>';
@@ -365,7 +366,7 @@ function layout(string $title, callable $body, array $opt = []): void {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> · basebase</title>
 <meta name="description" content="<?= e($desc) ?>">
-<meta name="theme-color" content="#14161d">
+<?= seo_head($title . ' · basebase', $desc) ?><meta name="theme-color" content="#14161d">
 <?= js_i18n() ?>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
