@@ -205,6 +205,8 @@ label.f{display:block;margin:10px 0 0}label.f span{display:block;font-size:12px;
   }
   function send(){try{parent.postMessage({bb:'h',h:document.getElementById('w').offsetHeight+4},'*')}catch(e){}}
   window.addEventListener('load',send);window.addEventListener('resize',send);
+  window.addEventListener('message',function(e){if(e.data&&e.data.bb==='ping')send()});   // the page asks again if it was not listening yet
+  [300,1000,2500].forEach(function(t){setTimeout(send,t)});
   if(window.ResizeObserver)new ResizeObserver(send).observe(document.getElementById('w'));
 })();
 </script>
