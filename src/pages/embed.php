@@ -30,19 +30,19 @@ if ($kind === 'product') {
     foreach ($ids as $pid) { $p = row('SELECT * FROM products WHERE id = ? AND status = "active"', [$pid]); if ($p) $items[] = ['p' => $p, 'qty' => count($ids) > 1 ? 0 : 1]; }
     $title = ''; $link = "$host/products";
 } elseif ($kind === 'set') {
-    $set = row('SELECT s.*, v.shop_name FROM product_sets s JOIN vendors v ON v.id = s.vendor_id WHERE s.id = ?', [$eid]);
+    $set = row('SELECT s.*, v.shop_name FROM product_sets s JOIN vendors v ON v.id = s.vendor_id WHERE s.id = ? AND v.hidden = 0', [$eid]);
     if ($set) {
         foreach (rows('SELECT p.*, si.qty AS set_qty FROM set_items si JOIN products p ON p.id = si.product_id WHERE si.set_id = ? AND p.status = "active"', [$eid]) as $p) $items[] = ['p' => $p, 'qty' => (int)$p['set_qty']];
         $title = $set['title']; $link = "$host/set/{$set['id']}"; $fixed = true; $shop = (int)$set['vendor_id'];
     }
 } elseif ($kind === 'shop') {
-    $vs = row('SELECT * FROM vendors WHERE id = ?', [$eid]);
+    $vs = row('SELECT * FROM vendors WHERE id = ? AND hidden = 0', [$eid]);
     if ($vs) {
         foreach (rows('SELECT p.* FROM products p WHERE p.status = "active" AND (p.id IN (SELECT product_id FROM collection_items WHERE vendor_id = ?) OR p.vendor_id = ?) ORDER BY p.id DESC LIMIT 24', [$eid, $eid]) as $p) $items[] = ['p' => $p, 'qty' => 0];
         $title = $vs['shop_name']; $link = "$host/shop/{$vs['slug']}"; $shop = $eid;
     }
 } elseif ($kind === 'group') {
-    $vs = row('SELECT * FROM vendors WHERE id = ?', [$eid]);
+    $vs = row('SELECT * FROM vendors WHERE id = ? AND hidden = 0', [$eid]);
     if ($vs && $grp !== '') {
         foreach (rows('SELECT p.* FROM collection_items ci JOIN products p ON p.id = ci.product_id WHERE ci.vendor_id = ? AND ci.grp = ? AND p.status = "active" ORDER BY ci.created_at DESC LIMIT 24', [$eid, $grp]) as $p) $items[] = ['p' => $p, 'qty' => 0];
         $title = $grp; $link = "$host/shop/{$vs['slug']}?group=" . urlencode($grp); $shop = $eid;

@@ -83,6 +83,7 @@ if (is_post()) {
             isset(LICENSE_TERMS[$_POST['license_term'] ?? '']) ? $_POST['license_term'] : 'once'];
         if ($p) { q('UPDATE products SET title=?, short_desc=?, description=?, price=?, promo_price=?, category_id=?, sku=?, status=?, image=?, gallery=?, attrs=?, download_url=?, key_mode=?, max_devices=?, license_term=? WHERE id=?', [...$data, $p['id']]); $pid = (int)$p['id']; }
         else { q('INSERT INTO products (title, short_desc, description, price, promo_price, category_id, sku, status, image, gallery, attrs, download_url, key_mode, max_devices, license_term, vendor_id, is_digital, stock) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,0)', [...$data, $vid]); $pid = (int)db()->lastInsertId(); }
+        vendor_enforce_hidden($vid, $pid);
         product_signing($pid);
         digital_sync_stock($pid);
         flash($p ? t('Product saved.') : t('Product added.'));

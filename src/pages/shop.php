@@ -4,6 +4,8 @@ $v = row('SELECT v.*, u.name, u.role FROM vendors v JOIN users u ON u.id = v.use
 if (!$v) { http_response_code(404); layout(t('Shop not found'), fn() => print('<section class="wrap empty"><h2>' . t('Shop not found') . '</h2><a class="btn dark" href="/blogs">' . t('All shops') . '</a></section>')); exit; }
 $u = me();
 $mine = $u && (int)$u['vid'] === (int)$v['id'];
+if (!empty($v['hidden']) && !$mine && ($u['role'] ?? '') !== 'admin') { http_response_code(404); layout(t('Shop not found'), fn() => print('<section class="wrap empty"><h2>' . t('Shop not found') . '</h2><a class="btn dark" href="/blogs">' . t('All shops') . '</a></section>')); exit; }
+if (!empty($v['hidden'])) $GLOBALS['seo'] = ['noindex' => true];
 $group = trim((string)($_GET['group'] ?? ''));
 $pg = max(1, (int)($_GET['page'] ?? 1)); $per = 24;
 $cat = (int)($_GET['cat'] ?? 0);

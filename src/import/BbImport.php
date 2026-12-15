@@ -162,7 +162,7 @@ final class BbImport {
             return ['id' => (int)$p['id'], 'created' => false, 'images_ok' => $imagesOk];
         }
         q('INSERT INTO products (title, short_desc, description, price, promo_price, stock, category_id, sku, image, gallery, attrs, ext_img_hash, status, vendor_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-          [...$data, ($opts['status'] ?? 'active') === 'draft' ? 'draft' : 'active', $vid]);
+          [...$data, ($opts['status'] ?? 'active') === 'draft' || vendor_hidden($vid) ? 'draft' : 'active', $vid]);
         return ['id' => (int)db()->lastInsertId(), 'created' => true, 'images_ok' => $imagesOk];
     }
 

@@ -5,10 +5,10 @@ $pg = max(1, (int)($_GET['page'] ?? 1)); $per = 12;
 $posts = $authors = []; $total = 0;
 if ($view === 'posts') {
     $aw = $author ? ' AND vendor_id = ' . (int)$author['id'] : '';
-    $total = (int)val("SELECT COUNT(*) FROM posts WHERE status = 'published'$aw");
-    $posts = rows("SELECT po.*, v.shop_name, v.avatar, v.slug, (SELECT COUNT(*) FROM post_items WHERE post_id = po.id) n FROM posts po JOIN vendors v ON v.id = po.vendor_id WHERE po.status = 'published'" . ($author ? ' AND po.vendor_id = ' . (int)$author['id'] : '') . " ORDER BY po.id DESC LIMIT $per OFFSET " . (($pg - 1) * $per));
+    $total = (int)val("SELECT COUNT(*) FROM posts WHERE status = 'published' AND vendor_id NOT IN (SELECT id FROM vendors WHERE hidden = 1)$aw");
+    $posts = rows("SELECT po.*, v.shop_name, v.avatar, v.slug, (SELECT COUNT(*) FROM post_items WHERE post_id = po.id) n FROM posts po JOIN vendors v ON v.id = po.vendor_id WHERE po.status = 'published' AND v.hidden = 0" . ($author ? ' AND po.vendor_id = ' . (int)$author['id'] : '') . " ORDER BY po.id DESC LIMIT $per OFFSET " . (($pg - 1) * $per));
 } else {
-    $authors = rows("SELECT v.*, u.name, u.role, (SELECT COUNT(*) FROM collection_items ci WHERE ci.vendor_id = v.id) n, (SELECT COUNT(*) FROM products p WHERE p.vendor_id = v.id AND p.status='active') own, (SELECT COUNT(*) FROM posts po WHERE po.vendor_id = v.id AND po.status='published') pc FROM vendors v JOIN users u ON u.id = v.user_id WHERE v.status = 'active' AND u.role <> 'customer' ORDER BY pc DESC, n DESC, own DESC, v.id DESC LIMIT 60");
+    $authors = rows("SELECT v.*, u.name, u.role, (SELECT COUNT(*) FROM collection_items ci WHERE ci.vendor_id = v.id) n, (SELECT COUNT(*) FROM products p WHERE p.vendor_id = v.id AND p.status='active') own, (SELECT COUNT(*) FROM posts po WHERE po.vendor_id = v.id AND po.status='published') pc FROM vendors v JOIN users u ON u.id = v.user_id WHERE v.status = 'active' AND v.hidden = 0 AND u.role <> 'customer' ORDER BY pc DESC, n DESC, own DESC, v.id DESC LIMIT 60");
 }
 $u = me();
 layout($author ? t('Blog · {name}', ['name' => $author['shop_name']]) : t('Blogs'), function () use ($author, $view, $posts, $authors, $total, $pg, $per, $u) { ?>

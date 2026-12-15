@@ -79,6 +79,7 @@ if (is_post()) {
         $data[6] = max(0, min(70, $data[6]));
         if ($p) { q('UPDATE products SET title=?, short_desc=?, description=?, price=?, promo_price=?, stock=?, reseller_pct=?, category_id=?, sku=?, status=?, image=?, gallery=?, attrs=?, variants=? WHERE id=?', [...$data, $p['id']]); $pid = (int)$p['id']; }
         else { q('INSERT INTO products (title, short_desc, description, price, promo_price, stock, reseller_pct, category_id, sku, status, image, gallery, attrs, variants, vendor_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [...$data, $vid]); $pid = (int)db()->lastInsertId(); }
+        vendor_enforce_hidden($vid, $pid);
         flash($p ? t('Product saved.') : t('Product added.'));
         redirect('/product/' . $pid);
     }

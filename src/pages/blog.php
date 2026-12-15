@@ -3,7 +3,7 @@ $id = (int)($seg[1] ?? 0);
 $post = row('SELECT po.*, v.shop_name, v.avatar, v.slug, v.blogging_type, v.user_id AS owner_uid FROM posts po JOIN vendors v ON v.id = po.vendor_id WHERE po.id = ?', [$id]);
 $u = me();
 $isOwner = $u && $post && ((int)$post['owner_uid'] === (int)$u['id'] || $u['role'] === 'admin');
-if (!$post || ($post['status'] !== 'published' && !$isOwner)) {
+if (!$post || (($post['status'] !== 'published' || vendor_hidden((int)$post['vendor_id'])) && !$isOwner)) {
     http_response_code(404);
     layout(t('Not found'), fn() => print('<section class="wrap empty"><h2>' . t('Post not found') . '</h2><a class="btn dark" href="/blogs">' . t('All posts') . '</a></section>'));
     exit;

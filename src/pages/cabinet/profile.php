@@ -45,6 +45,10 @@ if (is_post()) {
             if ($miss) flash(tn('Saved. {n} required field is still empty — it is needed before you can withdraw money.', 'Saved. {n} required fields are still empty — they are needed before you can withdraw money.', count($miss)), 'warn');
             else flash(t('Personal data saved. You can now withdraw money.'));
         }
+    } elseif ($do === 'visibility') {
+        $hide = !empty($_POST['hide']);
+        vendor_set_hidden($vid, $hide);
+        flash($hide ? t('Your public profile is hidden. Your shop page, blog posts and products are no longer visible to others.') : t('Your public profile is visible again. Your products are back on sale.'), $hide ? 'warn' : 'ok');
     } elseif ($do === 'withdraw') {
         [$ft, $fm] = withdraw_money($uid, $v, round((float)str_replace(',', '.', (string)($_POST['amount'] ?? 0)), 2));
         flash($fm, $ft);
@@ -67,6 +71,12 @@ layout(t('Profile & wallet'), function () use ($v, $bal, $tx, $nets, $total, $ty
       <form method="post" class="share-box"><?= csrf_field() ?><input type="hidden" name="do" value="withdraw"><input name="amount" type="number" min="100" step="0.01" placeholder="<?= e(t('Amount, ₽')) ?>" required><button class="btn dark" style="flex:none"><?= t('Withdraw money') ?></button></form>
       <p class="muted sm" style="margin:8px 0 0"><?= t('Sent to your bank account automatically. Test mode: amounts ending in .98 simulate a bank error, .99 an unknown error (goes to admin review).') ?></p>
       <?php if ($tx): ?><div style="margin-top:16px"><?php foreach ($tx as $t): ?><div class="row" style="flex-wrap:nowrap;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="sm"><?= e((string)$t['note']) ?> <?= $t['status'] !== 'done' ? badge($t['status']) : '' ?></span><b class="sm" style="flex:none;color:var(--<?= $t['amount'] >= 0 ? 'ok' : 'bad' ?>)"><?= ($t['amount'] >= 0 ? '+' : '') . money($t['amount']) ?></b></div><?php endforeach; ?></div><?php endif; ?></section>
+
+    <form class="card" method="post" data-confirm="<?= e($v['hidden'] ? t('Show your public profile again?') : t('Hide your public profile? Your shop page, blog posts and ALL your products will disappear from the site until you show it again.')) ?>"><?= csrf_field() ?><input type="hidden" name="do" value="visibility"><input type="hidden" name="hide" value="<?= $v['hidden'] ? 0 : 1 ?>">
+      <div class="card-h"><h3><?= t('Visibility') ?></h3><?php if ($v['hidden']): ?><span class="badge bad"><?= t('Hidden') ?></span><?php else: ?><span class="badge ok"><?= t('Visible') ?></span><?php endif; ?></div>
+      <p class="notice" style="background:var(--warn-s);color:var(--warn)"><?= t('Warning: if you hide your public profile, your shop page, your blog posts and all your products are hidden from buyers and search engines too. Products come back when you show the profile again.') ?></p>
+      <button class="btn <?= $v['hidden'] ? 'dark' : '' ?>"><?= $v['hidden'] ? t('Show my public profile') : t('Hide my public profile') ?></button>
+    </form>
 
     <form class="card" method="post" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="do" value="profile"><div class="card-h"><h3><?= t('Public profile') ?></h3><button class="btn sm dark"><?= t('Save') ?></button></div>
       <div class="row" style="flex-wrap:nowrap;align-items:center;gap:16px;margin-bottom:14px"><?= av_html($v['shop_name'], $v['avatar'] ?? '', 'av lg') ?><div style="min-width:0"><label class="fld" style="margin:0"><span><?= t('Avatar') ?></span><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif"></label><?php if (!empty($v['avatar'])): ?><label class="chk"><input type="checkbox" name="avatar_remove" value="1"> <?= t('Remove the avatar') ?></label><?php endif; ?><p class="muted sm" style="margin:4px 0 0"><?= t('JPG, PNG, WebP or GIF up to 5 MB. Shown as a circle.') ?></p></div></div>

@@ -1,6 +1,6 @@
 <?php
 $id = (int)($seg[1] ?? 0);
-$set = row('SELECT s.*, v.shop_name, v.slug FROM product_sets s JOIN vendors v ON v.id = s.vendor_id WHERE s.id = ?', [$id]);
+$set = row('SELECT s.*, v.shop_name, v.slug FROM product_sets s JOIN vendors v ON v.id = s.vendor_id WHERE s.id = ? AND v.hidden = 0', [$id]);
 if ($set) seo_redirect(seo_path('set', $id, (string)$set['title']));
 if (!$set) { http_response_code(404); layout(t('Not found'), fn() => print('<section class="wrap empty"><h2>' . t('Set not found') . '</h2></section>')); exit; }
 $items = rows('SELECT p.*, si.qty AS set_qty FROM set_items si JOIN products p ON p.id = si.product_id WHERE si.set_id = ?', [$id]);

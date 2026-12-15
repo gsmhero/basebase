@@ -12,6 +12,6 @@ $add = function (string $path, ?string $mod = null) use (&$urls, $base) { $urls[
 foreach (['/', '/products', '/blogs', '/faq', '/howto', '/about', '/disclaimer', '/privacy', '/cookies'] as $p) $add($p);
 foreach (rows('SELECT c.slug FROM categories c WHERE c.hidden = 0 AND EXISTS (SELECT 1 FROM products p WHERE p.status = "active" AND (p.category_id = c.id OR p.category_id IN (SELECT id FROM categories WHERE parent_id = c.id)))') as $c) $add('/products/' . $c['slug']);
 foreach (rows('SELECT id, title FROM products WHERE status = "active" ORDER BY id DESC LIMIT 20000') as $p) $add(product_path($p));
-foreach (rows('SELECT slug FROM vendors WHERE status = "active" AND slug IS NOT NULL AND slug <> ""') as $v) $add('/shop/' . $v['slug']);
+foreach (rows('SELECT slug FROM vendors WHERE status = "active" AND hidden = 0 AND slug IS NOT NULL AND slug <> ""') as $v) $add('/shop/' . $v['slug']);
 foreach (rows('SELECT id, title, created_at FROM posts WHERE status = "published" ORDER BY id DESC LIMIT 20000') as $p) $add(seo_path('blog', (int)$p['id'], (string)$p['title']), $p['created_at']);
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n" . implode("\n", $urls) . "\n</urlset>\n";

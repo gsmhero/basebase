@@ -146,6 +146,21 @@ function reseller_earn(array $p, ?float $unit = null): float {
 function admin_user_id(): int {
     return (int)(val('SELECT id FROM users WHERE email = ?', [mb_strtolower(env('ADMIN_EMAIL', 'admin@basebase.ru'))]) ?: val("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1"));
 }
+/* ---------- hidden public profile: the shop page, blog and every product of the seller leave the public site until it is shown again ---------- */
+function vendor_hidden(int $vid): bool { return $vid > 0 && (bool)val('SELECT hidden FROM vendors WHERE id = ?', [$vid]); }
+function vendor_set_hidden(int $vid, bool $hide): void
+{
+    q('UPDATE vendors SET hidden = ? WHERE id = ?', [$hide ? 1 : 0, $vid]);
+    if ($hide) q("UPDATE products SET status = 'draft', paused = 1 WHERE vendor_id = ? AND status = 'active'", [$vid]);
+    else q("UPDATE products SET status = 'active', paused = 0 WHERE vendor_id = ? AND paused = 1", [$vid]);
+}
+/** After a product was saved: while the profile is hidden nothing of it may be published. */
+function vendor_enforce_hidden(int $vid, int $pid = 0): void
+{
+    if ($pid) q('UPDATE products SET paused = 0 WHERE id = ?', [$pid]);   // saved by hand: whatever the seller chose now counts
+    if (vendor_hidden($vid)) q("UPDATE products SET status = 'draft', paused = 1 WHERE vendor_id = ? AND status = 'active'", [$vid]);
+}
+
 const SET_SUM_SQL = '(SELECT COALESCE(SUM(p.price * si.qty),0) FROM set_items si JOIN products p ON p.id = si.product_id WHERE si.set_id = s.id)';
 /** A category's name in the viewer's language; `name` is English and also what partner sites send. */
 function cat_label(array $c): string {
