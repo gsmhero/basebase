@@ -360,11 +360,40 @@ function product_card(array $p, int $shop = 0): string {
 function pager(int $total, int $per, int $page, array $qs = []): string {
     $pages = (int)ceil($total / $per);
     if ($pages < 2) return '';
-    $o = '<nav class="pager">';
+    $o = '<nav class="pager">'; $prev = 0;
     for ($i = 1; $i <= $pages; $i++) {
-        $o .= '<a class="' . ($i === $page ? 'on' : '') . '" href="?' . e(http_build_query($qs + ['page' => $i])) . '">' . $i . '</a>';
+        if ($i !== 1 && $i !== $pages && abs($i - $page) > 2) continue;   // first, last and the pages around the current one
+        if ($prev && $i - $prev > 1) $o .= '<span class="muted">…</span>';
+        $o .= '<a class="' . ($i === $page ? 'on' : '') . '" href="?' . e(http_build_query($qs + ['page' => $i])) . '">' . $i . '</a>'; $prev = $i;
     }
     return $o . '</nav>';
+}
+/** Word search for the FULLTEXT index: every word as a prefix ("+cream* +face*"); null when the words are too short or too many for it (the caller then uses LIKE). */
+function fulltext_query(string $qs): ?string {
+    $w = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($qs), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    if (!$w || count($w) > 8) return null;
+    foreach ($w as $x) if (mb_strlen($x) < 3) return null;
+    return implode(' ', array_map(fn($x) => '+' . $x . '*', $w));
+}
+/**
+ * One page of a product list. The count stops at 2000 (shown as "2000+"): counting everything is the slow part of a big catalog.
+ * The search uses the FULLTEXT index; when it is missing, cannot take the words, or finds nothing, it falls back to LIKE (anywhere in a word).
+ * @param array $where conditions that come before the search, $args their values
+ * @return array{0:int,1:array,2:bool} total (at most 2000), the page's products, whether there are more than 2000
+ */
+function product_list(array $where, array $args, string $qs, string $order, int $per, int $page): array {
+    $cap = 2000; $page = max(1, min($page, intdiv($cap, $per) + 1));
+    $run = function (string $search, array $sargs) use ($where, $args, $order, $per, $page, $cap): array {
+        $w = implode(' AND ', $search !== '' ? [...$where, $search] : $where); $a = [...$args, ...$sargs];
+        $total = (int)val("SELECT COUNT(*) FROM (SELECT 1 FROM products p WHERE $w LIMIT " . ($cap + 1) . ') t', $a);
+        $items = $total ? rows("SELECT p.*, c.name cat_name FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE $w ORDER BY $order LIMIT $per OFFSET " . (($page - 1) * $per), $a) : [];
+        return [min($total, $cap), $items, $total > $cap];
+    };
+    if ($qs === '') return $run('', []);
+    if (($ft = fulltext_query($qs)) !== null) {
+        try { $r = $run('MATCH(p.title, p.short_desc, p.sku) AGAINST (? IN BOOLEAN MODE)', [$ft]); if ($r[0] > 0) return $r; } catch (PDOException $e) {}
+    }
+    return $run('(p.title LIKE ? OR p.short_desc LIKE ? OR p.sku LIKE ?)', ["%$qs%", "%$qs%", "%$qs%"]);
 }
 function field(string $label, string $name, $value = '', string $type = 'text', string $extra = ''): string {
     return '<label class="fld"><span>' . e($label) . '</span><input type="' . $type . '" name="' . e($name) . '" value="' . e($value) . '" ' . $extra . '></label>';

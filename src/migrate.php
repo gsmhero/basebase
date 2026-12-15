@@ -14,7 +14,8 @@ function run_migrations(): void {
             $stmt = trim($stmt);
             $key = $base . '#' . $i;
             if ($stmt === '' || isset($done[$key])) continue;
-            $pdo->exec($stmt);
+            try { $pdo->exec($stmt); }
+            catch (PDOException $e) { if (!preg_match('/^--\s*optional/i', $stmt)) throw $e; }   // an "-- optional" statement may fail (a feature this database lacks); the site works without it
             $pdo->prepare('INSERT INTO migrations (name) VALUES (?)')->execute([$key]);
         }
         $pdo->prepare('INSERT INTO migrations (name) VALUES (?)')->execute([$base]);
