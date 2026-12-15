@@ -144,6 +144,16 @@ function admin_user_id(): int {
     return (int)(val('SELECT id FROM users WHERE email = ?', [mb_strtolower(env('ADMIN_EMAIL', 'admin@basebase.ru'))]) ?: val("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1"));
 }
 const SET_SUM_SQL = '(SELECT COALESCE(SUM(p.price * si.qty),0) FROM set_items si JOIN products p ON p.id = si.product_id WHERE si.set_id = s.id)';
+/** A category's name in the viewer's language; `name` is English and also what partner sites send. */
+function cat_label(array $c): string {
+    return (string)(current_lang() === 'ru' && !empty($c['name_ru']) ? $c['name_ru'] : $c['name']);
+}
+/** The same by id, for lists whose query only carries the English name. */
+function category_label(int $id, string $fallback = ''): string {
+    static $all = null;
+    $all ??= array_column(rows('SELECT * FROM categories'), null, 'id');
+    return isset($all[$id]) ? cat_label($all[$id]) : $fallback;
+}
 function categories_tree(): array {
     $all = rows('SELECT * FROM categories ORDER BY id');
     $tree = [];
@@ -305,7 +315,7 @@ function product_card(array $p, int $shop = 0): string {
     $href = '/product/' . $p['id'] . ($shop ? '?shop=' . $shop : '');
     $o = '<article class="pcard"><a class="pcard-img" href="' . $href . '">' . pimg($p);
     $o .= '</a><div class="pcard-body"><a class="pcard-title" href="' . $href . '">' . e($p['title']) . '</a>';
-    if (!empty($p['cat_name'])) $o .= '<div class="muted sm">' . e($p['cat_name']) . '</div>';
+    if (!empty($p['cat_name'])) $o .= '<div class="muted sm">' . e(category_label((int)($p['category_id'] ?? 0), $p['cat_name'])) . '</div>';
     $o .= '<div class="pcard-foot"><div class="price">' . money($price) . ($period !== '' ? ' <span class="muted sm">' . e($period) . '</span>' : '') . '</div>';
     $o .= '<form method="post" action="/do/wish">' . csrf_field() . '<input type="hidden" name="id" value="' . $p['id'] . '"><button class="icon-btn' . (wished((int)$p['id']) ? ' on' : '') . '" title="' . e(t('Watch later')) . '">' . ico('clock', 18) . '</button></form></div></div></article>';
     return $o;

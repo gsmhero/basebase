@@ -123,7 +123,7 @@ final class BbImport {
     public static function categoryId(string $name): ?int {
         static $cache = [];
         $k = self::key($name);
-        if (!array_key_exists($k, $cache)) $cache[$k] = (int)val('SELECT id FROM categories WHERE LOWER(name) = LOWER(?) ORDER BY parent_id DESC LIMIT 1', [trim($name)]) ?: null;
+        if (!array_key_exists($k, $cache)) $cache[$k] = (int)val('SELECT id FROM categories WHERE LOWER(name) = LOWER(?) OR LOWER(name_ru) = LOWER(?) ORDER BY parent_id DESC LIMIT 1', [trim($name), trim($name)]) ?: null;
         return $cache[$k];
     }
 

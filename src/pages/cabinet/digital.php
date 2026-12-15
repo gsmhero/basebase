@@ -105,7 +105,7 @@ layout($p ? t('Edit digital product') : t('Add new digital product'), function (
     <label class="fld"><span><?= t('Description') ?></span><textarea name="description" rows="6"><?= e($vals['description']) ?></textarea></label>
     <div class="grid2">
       <label class="fld"><span><?= t('Category') ?></span><select name="category_id"><option value="">— <?= t('choose') ?> —</option>
-        <?php foreach ($tree as $c): ?><optgroup label="<?= e($c['name']) ?>"><option value="<?= $c['id'] ?>" <?= (int)$vals['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e(t('{name} (general)', ['name' => $c['name']])) ?></option><?php foreach ($c['children'] as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$vals['category_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></label>
+        <?php foreach ($tree as $c): ?><optgroup label="<?= e(cat_label($c)) ?>"><option value="<?= $c['id'] ?>" <?= (int)$vals['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e(t('{name} (general)', ['name' => cat_label($c)])) ?></option><?php foreach ($c['children'] as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$vals['category_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e(cat_label($s)) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></label>
       <?= field(t('SKU'), 'sku', $vals['sku']) ?>
     </div>
     <?= field(t('Download link to your software'), 'download_url', $vals['download_url'], 'url', 'maxlength="1000" placeholder="https://"') ?>

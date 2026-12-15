@@ -26,7 +26,7 @@ layout(t('Multivendor marketplace'), function () use ($stats, $cats, $new, $shop
   <section class="sec">
     <div class="sec-h"><div><span class="eyebrow"><?= t('Categories') ?></span><h2><?= t('Shop by category') ?></h2></div><a class="btn sm" href="/products"><?= t('All products') ?></a></div>
     <div class="cats"><?php foreach ($cats as $i => $c): ?>
-      <a class="cat" href="/products?cat=<?= $c['id'] ?>"><span class="ci"><?= ico($icons[$i % 6], 22) ?></span><b><?= e($c['name']) ?></b><small><?= tn('{n} product', '{n} products', (int)$c['n']) ?></small></a>
+      <a class="cat" href="/products?cat=<?= $c['id'] ?>"><span class="ci"><?= ico($icons[$i % 6], 22) ?></span><b><?= e(cat_label($c)) ?></b><small><?= tn('{n} product', '{n} products', (int)$c['n']) ?></small></a>
     <?php endforeach; ?></div>
   </section>
 

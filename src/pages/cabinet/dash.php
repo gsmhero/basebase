@@ -27,15 +27,15 @@ $kp = $vid ? row("SELECT COALESCE(SUM(oi.price*oi.qty),0) rev, COALESCE(SUM(oi.q
    COALESCE(SUM(CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee ELSE oi.reseller_fee END),0) profit
    FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE $mine AND o.created_at >= ? AND o.created_at < ?", [$from, $to]) : ['rev' => 0, 'sold' => 0, 'profit' => 0];
 
-$stats = $vid ? rows("SELECT p.id, p.title, p.price, p.views, c.name cat, v.shop_name owner,
+$stats = $vid ? rows("SELECT p.id, p.title, p.price, p.views, c.name cat, p.category_id, v.shop_name owner,
    COALESCE(SUM(oi.qty),0) sold, COALESCE(SUM(oi.price*oi.qty),0) rev,
    COALESCE(SUM(CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee ELSE oi.reseller_fee END),0) profit
    FROM products p JOIN vendors v ON v.id = p.vendor_id LEFT JOIN categories c ON c.id = p.category_id
    LEFT JOIN order_items oi ON oi.product_id = p.id AND $mine AND oi.order_id IN (SELECT id FROM orders WHERE created_at >= ? AND created_at < ?)
    WHERE p.vendor_id = $vid OR p.id IN (SELECT product_id FROM collection_items WHERE vendor_id = $vid)
-   GROUP BY p.id, p.title, p.price, p.views, c.name, v.shop_name ORDER BY rev DESC, p.views DESC LIMIT $topN", [$from, $to]) : [];
+   GROUP BY p.id, p.title, p.price, p.views, c.name, p.category_id, v.shop_name ORDER BY rev DESC, p.views DESC LIMIT $topN", [$from, $to]) : [];
 
-$trends = rows("SELECT c.name, COUNT(DISTINCT p.vendor_id) sellers, COALESCE(SUM(p.views),0) visits FROM categories c JOIN products p ON p.category_id IN (c.id) OR p.category_id IN (SELECT id FROM categories WHERE parent_id = c.id)
+$trends = rows("SELECT c.id, c.name, COUNT(DISTINCT p.vendor_id) sellers, COALESCE(SUM(p.views),0) visits FROM categories c JOIN products p ON p.category_id IN (c.id) OR p.category_id IN (SELECT id FROM categories WHERE parent_id = c.id)
    WHERE c.parent_id IS NULL AND p.status = 'active' GROUP BY c.id ORDER BY visits DESC LIMIT 6");
 
 $sf = $_GET['status'] ?? 'active';
@@ -79,13 +79,13 @@ layout(t('Dashboard'), function () use ($u, $kp, $stats, $trends, $orders, $stoc
     <form method="get" class="row" style="flex:none;flex-wrap:nowrap;gap:8px"><input type="month" name="m" value="<?= e($month) ?>" onchange="this.form.submit()" style="width:auto;padding:6px 10px">
       <select name="n" onchange="this.form.submit()" style="width:auto;padding:6px 10px"><?php foreach ([5, 10, 20] as $n): ?><option value="<?= $n ?>" <?= $topN === $n ? 'selected' : '' ?>><?= e(t('View {n}', ['n' => $n])) ?></option><?php endforeach; ?></select></form></div>
     <div class="scroll"><table class="tbl"><thead><tr><th><?= t('Product') ?></th><th><?= t('Price') ?></th><th><?= t('Category') ?></th><th><?= t('Owner') ?></th><th class="num"><?= t('Visits') ?></th><th class="num"><?= t('Sold') ?></th><th class="num"><?= t('Revenue') ?></th><th class="num"><?= t('Profit') ?></th></tr></thead><tbody>
-      <?php foreach ($stats as $s): ?><tr><td><a class="link" href="/product/<?= $s['id'] ?>"><?= e(mb_strimwidth($s['title'], 0, 34, '…')) ?></a></td><td><?= money($s['price']) ?></td><td><?= e($s['cat'] ?: '—') ?></td><td><?= e($s['owner']) ?></td><td class="num"><?= num($s['views']) ?></td><td class="num"><?= num($s['sold']) ?></td><td class="num"><?= money($s['rev']) ?></td><td class="num"><?= money($s['profit']) ?></td></tr><?php endforeach; ?>
+      <?php foreach ($stats as $s): ?><tr><td><a class="link" href="/product/<?= $s['id'] ?>"><?= e(mb_strimwidth($s['title'], 0, 34, '…')) ?></a></td><td><?= money($s['price']) ?></td><td><?= e(category_label((int)$s['category_id'], (string)$s['cat']) ?: '—') ?></td><td><?= e($s['owner']) ?></td><td class="num"><?= num($s['views']) ?></td><td class="num"><?= num($s['sold']) ?></td><td class="num"><?= money($s['rev']) ?></td><td class="num"><?= money($s['profit']) ?></td></tr><?php endforeach; ?>
       <?php if (!$stats): ?><tr><td colspan="8" class="muted center"><?= t('No products yet — collect some from the catalog.') ?></td></tr><?php endif; ?>
     </tbody></table></div><p style="margin:12px 0 0"><a class="link" href="/cabinet/stats" style="color:var(--accent-d)"><?= t('Full statistics →') ?></a></p></section>
 
   <section class="card span-12"><div class="card-h"><h3><?= t('Selling trends') ?></h3><span class="muted sm"><?= t('Top categories') ?></span></div>
     <table class="tbl"><thead><tr><th><?= t('Category') ?></th><th class="num"><?= t('Sellers') ?></th><th class="num"><?= t('Visits') ?></th></tr></thead><tbody>
-      <?php foreach ($trends as $t): ?><tr><td><?= e($t['name']) ?></td><td class="num"><?= $t['sellers'] ?></td><td class="num"><?= num($t['visits']) ?></td></tr><?php endforeach; ?>
+      <?php foreach ($trends as $t): ?><tr><td><?= e(category_label((int)$t['id'], $t['name'])) ?></td><td class="num"><?= $t['sellers'] ?></td><td class="num"><?= num($t['visits']) ?></td></tr><?php endforeach; ?>
       <?php if (!$trends): ?><tr><td colspan="3" class="muted center"><?= t('No data yet.') ?></td></tr><?php endif; ?></tbody></table></section>
 </div>
 <?php endif; ?>

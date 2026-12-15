@@ -28,7 +28,7 @@ foreach ($attrs as $a) $groups[$a['section'] ?: t('Specifications')][] = $a;
 
 layout($p['title'], function () use ($p, $variants, $gallery, $groups, $stock, $promo, $ref, $path, $rn, $ravg, $revs, $collected, $myReview, $u, $isOwner, $shop, $shareUrl, $id) { ?>
 <div class="wrap">
-  <div class="crumbs" style="margin-top:24px"><a href="/products"><?= t('Products') ?></a><?php foreach ($path as $c): ?> / <a href="/products?cat=<?= $c['id'] ?>"><?= e($c['name']) ?></a><?php endforeach; ?></div>
+  <div class="crumbs" style="margin-top:24px"><a href="/products"><?= t('Products') ?></a><?php foreach ($path as $c): ?> / <a href="/products?cat=<?= $c['id'] ?>"><?= e(cat_label($c)) ?></a><?php endforeach; ?></div>
   <div class="pdp">
     <div>
       <div class="gal-main"><?= pimg($p) ?></div>

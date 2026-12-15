@@ -103,7 +103,7 @@ layout(can_supply($u) ? t('Orders manager') : t('My orders'), function () use ($
 <form class="card row" method="get" style="align-items:flex-end">
   <label class="fld" style="margin:0"><span><?= t('From') ?></span><input type="date" name="from" value="<?= e($from) ?>"></label>
   <label class="fld" style="margin:0"><span><?= t('To') ?></span><input type="date" name="to" value="<?= e($to) ?>"></label>
-  <label class="fld" style="margin:0"><span><?= t('Category') ?></span><select name="cat"><option value=""><?= t('All') ?></option><?php foreach ($tree as $c): ?><option value="<?= $c['id'] ?>" <?= $cat === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?></select></label>
+  <label class="fld" style="margin:0"><span><?= t('Category') ?></span><select name="cat"><option value=""><?= t('All') ?></option><?php foreach ($tree as $c): ?><option value="<?= $c['id'] ?>" <?= $cat === (int)$c['id'] ? 'selected' : '' ?>><?= e(cat_label($c)) ?></option><?php endforeach; ?></select></label>
   <label class="fld" style="margin:0"><span><?= t('Status') ?></span><select name="status"><option value="all"><?= t('All') ?></option><option value="active" <?= $st === 'active' ? 'selected' : '' ?>><?= t('Active') ?></option><?php foreach ($statuses as $k => $l): ?><option value="<?= $k ?>" <?= $st === $k ? 'selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></label>
   <button class="btn dark" style="flex:none"><?= t('Filter') ?></button>
 </form>

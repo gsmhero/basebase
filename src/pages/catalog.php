@@ -34,8 +34,8 @@ layout(t('Products'), function () use ($items, $total, $tree, $cat, $qs, $sort, 
       <div class="card ftree"><h4><?= t('Categories') ?></h4>
         <a href="/products" class="<?= !$cat ? 'on' : '' ?>"><?= t('All') ?></a>
         <?php foreach ($tree as $c): $open = $cat === (int)$c['id'] || in_array($cat, array_column($c['children'], 'id')); ?>
-          <a href="/products?cat=<?= $c['id'] ?>" class="<?= $cat === (int)$c['id'] ? 'on' : '' ?>"><?= e($c['name']) ?></a>
-          <?php if ($open) foreach ($c['children'] as $s): ?><a class="sub <?= $cat === (int)$s['id'] ? 'on' : '' ?>" href="/products?cat=<?= $s['id'] ?>"><?= e($s['name']) ?></a><?php endforeach; ?>
+          <a href="/products?cat=<?= $c['id'] ?>" class="<?= $cat === (int)$c['id'] ? 'on' : '' ?>"><?= e(cat_label($c)) ?></a>
+          <?php if ($open) foreach ($c['children'] as $s): ?><a class="sub <?= $cat === (int)$s['id'] ? 'on' : '' ?>" href="/products?cat=<?= $s['id'] ?>"><?= e(cat_label($s)) ?></a><?php endforeach; ?>
         <?php endforeach; ?>
       </div>
     </aside>

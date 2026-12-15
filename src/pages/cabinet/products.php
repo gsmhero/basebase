@@ -20,7 +20,7 @@ if ($sub === '') {
     // choices for the filter bar: only what the listed products actually have
     $cats = []; $statuses = [];
     foreach ($items as $p) {
-        if ($p['cat_name'] !== null && $p['cat_name'] !== '') $cats[(int)$p['category_id']] = $p['cat_name'];
+        if ($p['cat_name'] !== null && $p['cat_name'] !== '') $cats[(int)$p['category_id']] = category_label((int)$p['category_id'], $p['cat_name']);
         $statuses[$p['status']] = status_label($p['status']);
     }
     asort($cats);
@@ -97,7 +97,7 @@ layout($p ? t('Edit product') : t('Add product'), function () use ($p, $vals, $t
     <label class="fld"><span><?= t('Description') ?></span><textarea name="description" rows="6"><?= e($vals['description']) ?></textarea></label>
     <div class="grid2">
       <label class="fld"><span><?= t('Category') ?></span><select name="category_id"><option value="">— <?= t('choose') ?> —</option>
-        <?php foreach ($tree as $c): if ((int)$c['id'] === digital_category_id()) continue; ?><optgroup label="<?= e($c['name']) ?>"><option value="<?= $c['id'] ?>" <?= (int)$vals['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e(t('{name} (general)', ['name' => $c['name']])) ?></option><?php foreach ($c['children'] as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$vals['category_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></label>
+        <?php foreach ($tree as $c): if ((int)$c['id'] === digital_category_id()) continue; ?><optgroup label="<?= e(cat_label($c)) ?>"><option value="<?= $c['id'] ?>" <?= (int)$vals['category_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e(t('{name} (general)', ['name' => cat_label($c)])) ?></option><?php foreach ($c['children'] as $s): ?><option value="<?= $s['id'] ?>" <?= (int)$vals['category_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e(cat_label($s)) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></label>
       <?= field(t('SKU'), 'sku', $vals['sku']) ?>
     </div>
 

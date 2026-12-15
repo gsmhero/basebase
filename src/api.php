@@ -85,7 +85,7 @@ if ($res === 'agent' && $sid === 'wallet' && $method === 'GET') {   // the Agent
     api_out(['balance' => wallet_balance($uid), 'transactions' => array_map(fn($t) => ['id' => (int)$t['id'], 'amount' => (float)$t['amount'], 'type' => $t['type'], 'status' => $t['status'], 'note' => $t['note'], 'created_at' => date('c', strtotime($t['created_at']))], $tx)]);
 }
 if ($res === 'categories' && $method === 'GET') {
-    api_out(['categories' => array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name'], 'children' => array_map(fn($s) => ['id' => (int)$s['id'], 'name' => $s['name']], $c['children'])], categories_tree())]);
+    api_out(['categories' => array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name'], 'name_ru' => $c['name_ru'] ?? null, 'children' => array_map(fn($s) => ['id' => (int)$s['id'], 'name' => $s['name'], 'name_ru' => $s['name_ru'] ?? null], $c['children'])], categories_tree())]);
 }
 
 if ($res !== 'sellers') api_err('not_found', 'Unknown endpoint.', 404);
@@ -144,7 +144,7 @@ if ($sub === 'products' && $sub2 !== '') {
         $stock = $variants ? array_sum(array_column($variants, 'stock')) : max(0, (int)($in['stock'] ?? 0));
         $cat = null;
         if (!empty($in['category_id']) && val('SELECT 1 FROM categories WHERE id = ?', [(int)$in['category_id']])) $cat = (int)$in['category_id'];
-        elseif (!empty($in['category'])) $cat = (int)val('SELECT id FROM categories WHERE LOWER(name) = LOWER(?) ORDER BY parent_id DESC LIMIT 1', [api_str($in['category'], 120)]) ?: null;
+        elseif (!empty($in['category'])) $cat = (int)val('SELECT id FROM categories WHERE LOWER(name) = LOWER(?) OR LOWER(name_ru) = LOWER(?) ORDER BY parent_id DESC LIMIT 1', [api_str($in['category'], 120), api_str($in['category'], 120)]) ?: null;
         $attrs = [];
         $fields = $in['fields'] ?? [];
         if (is_array($fields)) foreach ($fields as $k => $f) {

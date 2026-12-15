@@ -83,8 +83,8 @@ layout($v['shop_name'], function () use ($v, $posts, $postCount, $items, $total,
       <div class="card ftree"><h4><?= t('Categories') ?></h4>
         <a href="<?= e($link(['cat' => ''])) ?>#tabs" class="<?= !$cat ? 'on' : '' ?>"><?= t('All') ?></a>
         <?php foreach ($tree as $c): $open = $cat === (int)$c['id'] || in_array($cat, array_column($c['children'], 'id')); ?>
-          <a href="<?= e($link(['cat' => $c['id']])) ?>#tabs" class="<?= $cat === (int)$c['id'] ? 'on' : '' ?>"><?= e($c['name']) ?></a>
-          <?php if ($open) foreach ($c['children'] as $s): ?><a class="sub <?= $cat === (int)$s['id'] ? 'on' : '' ?>" href="<?= e($link(['cat' => $s['id']])) ?>#tabs"><?= e($s['name']) ?></a><?php endforeach; ?>
+          <a href="<?= e($link(['cat' => $c['id']])) ?>#tabs" class="<?= $cat === (int)$c['id'] ? 'on' : '' ?>"><?= e(cat_label($c)) ?></a>
+          <?php if ($open) foreach ($c['children'] as $s): ?><a class="sub <?= $cat === (int)$s['id'] ? 'on' : '' ?>" href="<?= e($link(['cat' => $s['id']])) ?>#tabs"><?= e(cat_label($s)) ?></a><?php endforeach; ?>
         <?php endforeach; ?>
       </div>
     </aside>

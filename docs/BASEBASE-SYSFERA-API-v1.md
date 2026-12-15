@@ -37,7 +37,7 @@ HTTPS only. JSON bodies (UTF-8). Errors: `{ "error": "code", "message": "…" }`
 | Method & path | Purpose |
 |---|---|
 | `GET /ping` | Check credentials → `{ ok, agent_id, agency_fee, platform_commission, time }`. |
-| `GET /categories` | Category tree `[{ id, name, children: [{ id, name }] }]` for `category_id` / `category` in products. |
+| `GET /categories` | Category tree `[{ id, name, name_ru, children: [{ id, name, name_ru }] }]` for `category_id` / `category` in products. `name` is English, `name_ru` Russian (may be null); `category` accepts either. |
 | `POST /sellers` | Create a managed seller account `{ email, name, shop_name, phone, external_id }` → `201 { seller_id, shop_slug, created: true }`. Linked to the calling Agent. Idempotent by `external_id` (`200 … created:false`). `409 email_taken` if the email already has a Basebase account. The seller receives an email with a "set password" link. |
 | `GET /agent/wallet` | The Agent's own balance (Agency fee) and last transactions, read-only. |
 | `GET /sellers/{seller_id}` | Seller summary + shop URL. |
