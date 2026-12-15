@@ -51,7 +51,7 @@ HTTPS only. JSON bodies (UTF-8). Errors: `{ "error": "code", "message": "…" }`
 | `PATCH /sellers/{seller_id}/orders/{item_id}` | Change item status `{ status }` (`prepare`, `shipped`, `delivered`, …). |
 | `GET /sellers/{seller_id}/wallet` | `{ balance, transactions: [...] }`. |
 | `POST /sellers/{seller_id}/wallet/withdraw` | `{ amount }` — uses the seller's saved payout profile; same rules as the cabinet. Result `{ status, message, balance }`: `200 sent`; `202 review` (unknown payment error, admin will check); `422` with `profile_incomplete`, `too_small` (min 100 ₽), `insufficient`, `failed`. |
-| `GET /sellers/{seller_id}/messages?since_id=…&limit=…` | Messages in and out `{ id, direction: in\|out, peer_user_id, peer_name, product_id, body, created_at }`. |
+| `GET /sellers/{seller_id}/messages?since_id=…&limit=…` | Messages in and out `{ id, direction: in\|out, peer_user_id, peer_name, product_id, body, image, created_at }` (`image` is the full address of an attached picture or `null`; `body` may then be empty). |
 | `POST /sellers/{seller_id}/messages` | Reply `{ to_user_id, body }` (acts under the seller's shop name). |
 
 ### 4.1 Product payload
@@ -107,7 +107,7 @@ Events (`data` always contains `seller_id`):
 |---|---|
 | `order.created` | `order_id, item_id, title, external_id, variant, qty, price, seller_receives, customer{name,phone,address,delivery,notes}` |
 | `order.status_changed` | `order_id, item_id, status, previous` |
-| `message.received` | `from_user_id, from_name, body, product_id` |
+| `message.received` | `from_user_id, from_name, body, product_id, image` |
 | `wallet.credited` | `amount, type, note, balance` |
 
 ### 5.1 Messages in both directions (Sysfera Messenger)

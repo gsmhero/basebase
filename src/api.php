@@ -264,8 +264,8 @@ if ($sub === 'profile' && $method === 'PUT') {
 if ($sub === 'messages') {
     if ($method === 'GET') {
         $limit = max(1, min(200, (int)($_GET['limit'] ?? 100)));
-        $msgs = rows("SELECT m.id, m.from_id, m.to_id, m.product_id, m.body, m.created_at, m.is_read, uf.name fname, ut.name tname FROM messages m JOIN users uf ON uf.id = m.from_id JOIN users ut ON ut.id = m.to_id WHERE (m.from_id = ? OR m.to_id = ?) AND m.id > ? ORDER BY m.id ASC LIMIT $limit", [$s['id'], $s['id'], (int)($_GET['since_id'] ?? 0)]);
-        api_out(['messages' => array_map(fn($m) => ['id' => (int)$m['id'], 'direction' => (int)$m['to_id'] === (int)$s['id'] ? 'in' : 'out', 'peer_user_id' => (int)((int)$m['to_id'] === (int)$s['id'] ? $m['from_id'] : $m['to_id']), 'peer_name' => (int)$m['to_id'] === (int)$s['id'] ? $m['fname'] : $m['tname'], 'product_id' => $m['product_id'] ? (int)$m['product_id'] : null, 'body' => $m['body'], 'created_at' => date('c', strtotime($m['created_at']))], $msgs)]);
+        $msgs = rows("SELECT m.id, m.from_id, m.to_id, m.product_id, m.body, m.image, m.created_at, m.is_read, uf.name fname, ut.name tname FROM messages m JOIN users uf ON uf.id = m.from_id JOIN users ut ON ut.id = m.to_id WHERE (m.from_id = ? OR m.to_id = ?) AND m.id > ? ORDER BY m.id ASC LIMIT $limit", [$s['id'], $s['id'], (int)($_GET['since_id'] ?? 0)]);
+        api_out(['messages' => array_map(fn($m) => ['id' => (int)$m['id'], 'direction' => (int)$m['to_id'] === (int)$s['id'] ? 'in' : 'out', 'peer_user_id' => (int)((int)$m['to_id'] === (int)$s['id'] ? $m['from_id'] : $m['to_id']), 'peer_name' => (int)$m['to_id'] === (int)$s['id'] ? $m['fname'] : $m['tname'], 'product_id' => $m['product_id'] ? (int)$m['product_id'] : null, 'body' => $m['body'], 'image' => $m['image'] ? site_url() . $m['image'] : null, 'created_at' => date('c', strtotime($m['created_at']))], $msgs)]);
     }
     if ($method === 'POST') {
         $to = (int)($in['to_user_id'] ?? 0); $body = api_str($in['body'] ?? '', 4000);

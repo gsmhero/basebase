@@ -1,0 +1,1 @@
+ALTER TABLE messages ADD COLUMN image VARCHAR(190) NULL;

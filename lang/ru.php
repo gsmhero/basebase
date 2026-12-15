@@ -496,6 +496,8 @@ return [
     'New message from {name}' => 'Новое сообщение от {name}',
     'a user' => 'пользователя',
     'New conversation' => 'Новый диалог',
+    'Picture' => 'Изображение', 'Attach a picture' => 'Прикрепить изображение',
+    'The picture must be a JPG, PNG, WebP or GIF image up to 5 MB.' => 'Изображение должно быть JPG, PNG, WebP или GIF до 5 МБ.',
     'No conversations yet. Open a product and press “Ask seller”.' => 'Диалогов пока нет. Откройте товар и нажмите «Написать продавцу».',
     'Say hello 👋' => 'Скажите привет 👋',
     'About “{title}”…' => 'О товаре «{title}»…',
