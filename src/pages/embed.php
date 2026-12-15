@@ -111,6 +111,7 @@ $posted = fn($k, $d = '') => e($_POST[$k] ?? $d);
 <style>
 :root{color-scheme:light}
 *{box-sizing:border-box}
+html{overflow-x:hidden}
 body{margin:0;background:transparent;color:#15171e;font:400 14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 .w{background:#fff;border:1px solid #e8e5dc;border-radius:14px;overflow:hidden;max-width:720px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;padding:12px}
@@ -214,7 +215,11 @@ body{font-size:15px;color:#16181d}
     document.getElementById('buy').onclick=function(){var c=document.getElementById('co');c.hidden=!c.hidden;if(!c.hidden)c.querySelector('input').focus();send()};
     f.querySelectorAll('input[name=pay]').forEach(function(r){r.addEventListener('change',function(){document.getElementById('card').hidden=f.querySelector('input[name=pay]:checked').value!=='test';send()})});
   }
-  function send(){try{parent.postMessage({bb:'h',h:document.getElementById('w').offsetHeight+4},'*')}catch(e){}}
+  function send(){
+    var h=document.getElementById('w').offsetHeight;
+    document.documentElement.style.overflowY=window.innerHeight>=h-2?'hidden':'';   // the page has made the frame as tall as the block: no scrollbar; while it is shorter, the block scrolls
+    try{parent.postMessage({bb:'h',h:h+4},'*')}catch(e){}
+  }
   window.addEventListener('load',send);window.addEventListener('resize',send);
   window.addEventListener('message',function(e){if(e.data&&e.data.bb==='ping')send()});   // the page asks again if it was not listening yet
   [300,1000,2500].forEach(function(t){setTimeout(send,t)});
