@@ -52,7 +52,7 @@ HTTPS only. JSON bodies (UTF-8). Errors: `{ "error": "code", "message": "…" }`
 | `GET /sellers/{seller_id}/wallet` | `{ balance, transactions: [...] }`. |
 | `POST /sellers/{seller_id}/wallet/withdraw` | `{ amount }` — uses the seller's saved payout profile; same rules as the cabinet. Result `{ status, message, balance }`: `200 sent`; `202 review` (unknown payment error, admin will check); `422` with `profile_incomplete`, `too_small` (min 100 ₽), `insufficient`, `failed`. |
 | `GET /sellers/{seller_id}/messages?since_id=…&limit=…` | Messages in and out `{ id, direction: in\|out, peer_user_id, peer_name, product_id, body, image, created_at }` (`image` is the full address of an attached picture or `null`; `body` may then be empty). |
-| `POST /sellers/{seller_id}/messages` | Reply `{ to_user_id, body }` (acts under the seller's shop name). |
+| `POST /sellers/{seller_id}/messages` | Reply `{ to_user_id, body, image_base64?, image_name? }` (acts under the seller's shop name). `image_base64` is one JPG, PNG, WebP or GIF picture up to 5 MB, base64-encoded; `body` may then be empty. `422` `bad_image` when it is not such a picture. |
 
 ### 4.1 Product payload
 
@@ -112,7 +112,7 @@ Events (`data` always contains `seller_id`):
 
 ### 5.1 Messages in both directions (Sysfera Messenger)
 
-A buyer's message to a seller raises `message.received` (`seller_id` is the seller's Basebase user). The event is only a nudge: the partner site then reads the new messages with `GET /sellers/{seller_id}/messages?since_id=<last id it handled>` (it keeps that number itself), so a lost or late event never loses a message, and it may also read them on its own schedule. It shows each incoming message (`direction: in`) in its own messenger as a conversation with the sender, identified as `bb<from_user_id>` (for example `bb12`), with `from_name` as the name and a link to the product when `product_id` is set. The seller's answer in that conversation is sent back with `POST /sellers/{seller_id}/messages { to_user_id: <from_user_id>, body }`, so the buyer reads it in the Basebase messenger like any other message. Replies sent to a buyer who no longer exists (`422`) are dropped; any other error is retried. Messages the seller writes inside Basebase are not copied to the partner site.
+A buyer's message to a seller raises `message.received` (`seller_id` is the seller's Basebase user). The event is only a nudge: the partner site then reads the new messages with `GET /sellers/{seller_id}/messages?since_id=<last id it handled>` (it keeps that number itself), so a lost or late event never loses a message, and it may also read them on its own schedule. It shows each incoming message (`direction: in`) in its own messenger as a conversation with the sender, identified as `bb<from_user_id>` (for example `bb12`), with `from_name` as the name and a link to the product when `product_id` is set. The seller's answer in that conversation is sent back with `POST /sellers/{seller_id}/messages { to_user_id: <from_user_id>, body }`, so the buyer reads it in the Basebase messenger like any other message. Replies sent to a buyer who no longer exists (`422`) are dropped; any other error is retried. Pictures travel both ways: an incoming message's `image` address is downloaded by the partner site and shown in its messenger as an attached picture (not as a link), and a picture the seller attaches there is sent back with `image_base64`. Messages the seller writes inside Basebase are not copied to the partner site.
 
 ## 6. Commission (implemented)
 
