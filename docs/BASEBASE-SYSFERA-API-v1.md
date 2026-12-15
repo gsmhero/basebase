@@ -52,7 +52,7 @@ HTTPS only. JSON bodies (UTF-8). Errors: `{ "error": "code", "message": "…" }`
 | `GET /sellers/{seller_id}/wallet` | `{ balance, transactions: [...] }`. |
 | `POST /sellers/{seller_id}/wallet/withdraw` | `{ amount }` — uses the seller's saved payout profile; same rules as the cabinet. Result `{ status, message, balance }`: `200 sent`; `202 review` (unknown payment error, admin will check); `422` with `profile_incomplete`, `too_small` (min 100 ₽), `insufficient`, `failed`. |
 | `GET /sellers/{seller_id}/messages?since_id=…&limit=…` | Messages in and out `{ id, direction: in\|out, peer_user_id, peer_name, product_id, body, image, created_at }` (`image` is the full address of an attached picture or `null`; `body` may then be empty). |
-| `POST /sellers/{seller_id}/messages` | Reply `{ to_user_id, body, image_base64?, image_name? }` (acts under the seller's shop name). `image_base64` is one JPG, PNG, WebP or GIF picture up to 5 MB, base64-encoded; `body` may then be empty. `422` `bad_image` when it is not such a picture. |
+| `POST /sellers/{seller_id}/messages` | Reply `{ to_user_id, body, image_base64?, image_name? }` (acts under the seller's shop name). `image_base64` is one JPG, PNG, WebP or GIF picture up to 5 MB, base64-encoded (the request body limit is 8 MB for this endpoint, 2 MB elsewhere); `body` may then be empty. `422` `bad_image` when it is not such a picture. |
 
 ### 4.1 Product payload
 

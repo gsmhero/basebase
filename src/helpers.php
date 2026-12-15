@@ -198,6 +198,17 @@ function rating_of(int $pid): array {
 }
 
 /* ---------- uploads ---------- */
+/** Stores a picture that arrived as bytes (JPG, PNG, WebP or GIF up to 5 MB) in /uploads. @return ?string its address, null when it is not such a picture */
+function save_image_bytes(string $bytes): ?string {
+    if ($bytes === '' || strlen($bytes) > 5 * 1024 * 1024) return null;
+    $info = @getimagesizefromstring($bytes);
+    $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'][$info['mime'] ?? ''] ?? null;
+    if (!$ext) return null;
+    $dir = ROOT . '/public/uploads';
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    $name = bin2hex(random_bytes(8)) . '.' . $ext;
+    return @file_put_contents("$dir/$name", $bytes) !== false ? "/uploads/$name" : null;
+}
 function save_upload(array $f): ?string {
     if (($f['error'] ?? 4) !== UPLOAD_ERR_OK || $f['size'] > 5 * 1024 * 1024) return null;
     $info = @getimagesize($f['tmp_name']);

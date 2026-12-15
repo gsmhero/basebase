@@ -38,7 +38,8 @@ if (($seg[1] ?? '') === 'v1' && ($seg[2] ?? '') === 'license') {
 /* ---------- authentication ---------- */
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $raw = (string)file_get_contents('php://input');
-if (strlen($raw) > 2 * 1024 * 1024) api_err('too_large', 'Request body is limited to 2 MB.', 413);
+$maxBody = str_contains((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH), '/messages') ? 8 : 2;   // a message may carry a picture
+if (strlen($raw) > $maxBody * 1024 * 1024) api_err('too_large', 'Request body is limited to ' . $maxBody . ' MB.', 413);
 $aid = (int)($_SERVER['HTTP_X_BB_AGENT'] ?? 0);
 $ts = (int)($_SERVER['HTTP_X_BB_TIMESTAMP'] ?? 0);
 $sig = (string)($_SERVER['HTTP_X_BB_SIGNATURE'] ?? '');
@@ -269,8 +270,10 @@ if ($sub === 'messages') {
     }
     if ($method === 'POST') {
         $to = (int)($in['to_user_id'] ?? 0); $body = api_str($in['body'] ?? '', 4000);
-        if ($body === '' || !$to || $to === (int)$s['id'] || !val('SELECT 1 FROM users WHERE id = ?', [$to])) api_err('validation', 'to_user_id (another user) and body are required.', 422);
-        q('INSERT INTO messages (from_id, to_id, body) VALUES (?,?,?)', [$s['id'], $to, $body]);
+        $image = null;
+        if (!empty($in['image_base64'])) { $image = save_image_bytes((string)base64_decode((string)$in['image_base64'], true)); if (!$image) api_err('bad_image', 'image_base64 must be a JPG, PNG, WebP or GIF picture up to 5 MB.', 422); }
+        if (($body === '' && !$image) || !$to || $to === (int)$s['id'] || !val('SELECT 1 FROM users WHERE id = ?', [$to])) api_err('validation', 'to_user_id (another user) and body or image are required.', 422);
+        q('INSERT INTO messages (from_id, to_id, body, image) VALUES (?,?,?,?)', [$s['id'], $to, $body, $image]);
         notify($to, 'New message from ' . ($s['shop_name'] ?: $s['name']), '/cabinet/messenger/' . $s['id']);
         api_out(['id' => (int)db()->lastInsertId()], 201);
     }
