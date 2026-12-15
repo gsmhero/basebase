@@ -36,7 +36,7 @@ layout($post['title'], function () use ($post, $blocks, $more, $isOwner, $vid, $
     <div class="owner" style="margin-bottom:6px"><?= av_html($post['shop_name'], $post['avatar'] ?? '') ?><div style="flex:1;min-width:0"><div class="muted sm"><?= t('Author') ?></div><a class="link" href="/shop/<?= e($post['slug']) ?>"><b><?= e($post['shop_name']) ?></b></a><span class="muted sm"> · <?= fdate($post['created_at']) ?></span></div><a class="btn sm" style="flex:none" href="/shop/<?= e($post['slug']) ?>"><?= t('Visit shop') ?></a></div>
     <?php if ($post['status'] !== 'published'): ?><p><?= badge('draft') ?> <span class="muted sm"><?= t('Visible only to you') ?></span></p><?php endif; ?>
     <?php if ($post['cover']): ?><div class="article-cover"><img src="<?= e($post['cover']) ?>" alt=""></div><?php endif; ?>
-    <div class="lead" style="margin-top:20px"><?= nl2br(e($post['body'])) ?></div>
+    <div class="lead" style="margin-top:20px"><?= post_body_html((string)$post['body']) ?></div>
   </article>
 
   <?php foreach ($blocks as $b): ?>
@@ -51,4 +51,4 @@ layout($post['title'], function () use ($post, $blocks, $more, $isOwner, $vid, $
 
   <?php if ($more): ?><section class="sec" style="margin-top:56px"><div class="sec-h"><h3><?= e(t('More from {name}', ['name' => $post['shop_name']])) ?></h3></div><div class="pill-nav"><?php foreach ($more as $m): ?><a class="btn" href="/blog/<?= $m['id'] ?>"><?= e(mb_strimwidth($m['title'], 0, 50, '…')) ?></a><?php endforeach; ?></div></section><?php endif; ?>
 </div>
-<?php }, ['desc' => mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string)$post['body'])), 0, 160, '…') ?: $post['title']]);
+<?php }, ['desc' => post_excerpt((string)$post['body'], 160) ?: $post['title']]);

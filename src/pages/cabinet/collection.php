@@ -33,7 +33,7 @@ $sets = rows('SELECT s.*, (SELECT COUNT(*) FROM set_items WHERE set_id = s.id) n
 $groups = []; foreach ($items as $i) if ($i['grp'] !== '') $groups[$i['grp']][] = $i;
 
 function share_box(string $url, string $label, string $embed = ''): string {
-    $code = '<a href="' . $url . '">' . $label . '</a>';
+    $code = $embed ? embed_code($embed) : '<a href="' . $url . '">' . $label . '</a>';   // the code of the shop block; a plain link only where there is no block
     return '<div class="share-grid"><button type="button" class="btn sm" data-copy="' . e($url) . '">' . ico('link', 14) . ' ' . e(t('Link URL')) . '</button><button type="button" class="btn sm" data-copy="' . e($code) . '">' . ico('code', 14) . ' ' . e(t('Code')) . '</button>'
         . ($embed ? '<button type="button" class="btn sm gold" style="grid-column:1/3" title="' . e(t('Paste into any blog or site: buyers purchase without leaving it')) . '" data-copy="' . e(embed_code($embed)) . '">' . ico('cart', 14) . ' ' . e(t('Embed shop block')) . '</button>' : '') . '</div>';
 }

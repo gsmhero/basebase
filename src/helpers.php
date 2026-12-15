@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/digital.php';
 require_once __DIR__ . '/categories.php';
 require_once __DIR__ . '/seo.php';
+require_once __DIR__ . '/richtext.php';
 
 /* ---------- basics ---------- */
 function e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }

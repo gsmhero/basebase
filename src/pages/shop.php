@@ -60,7 +60,7 @@ layout($v['shop_name'], function () use ($v, $posts, $postCount, $items, $total,
 <?php if ($tab === 'posts'): ?>
   <?php if ($posts): ?><div class="posts"><?php foreach ($posts as $po): ?>
     <a class="post-card" href="/blog/<?= $po['id'] ?>"><div class="post-cover"><?= $po['cover'] ? '<img src="' . e($po['cover']) . '" alt="" loading="lazy">' : pimg(['id' => $po['id'] + 3, 'title' => $po['title']]) ?></div>
-      <div class="post-body"><h3><?= e($po['title']) ?></h3><p><?= e(mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string)$po['body'])), 0, 110, '…')) ?></p>
+      <div class="post-body"><h3><?= e($po['title']) ?></h3><p><?= e(post_excerpt((string)$po['body'], 110)) ?></p>
         <div class="post-meta"><span><?= fdate($po['created_at']) ?></span><span style="margin-left:auto"><?= ico('box', 14) ?> <?= $po['n'] ?></span></div></div></a>
   <?php endforeach; ?></div>
   <?php else: ?><div class="card empty"><h2><?= t('No posts yet') ?></h2></div><?php endif; ?>
