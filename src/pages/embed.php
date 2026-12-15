@@ -52,6 +52,10 @@ if ($shop && !val('SELECT 1 FROM vendors WHERE id = ?', [$shop])) $shop = 0;
 if ($shop && $kind === 'product') $link .= '?shop=' . $shop;
 
 $err = ''; $done = null; $guestNew = false;
+// ?bare=1&accent=4f46e5 : the block takes on the look of the page it stands in (no frame, no footer, the page's accent colour)
+$bare = !empty($_GET['bare']);
+$accent = preg_match('/^[0-9a-f]{6}$/i', (string)($_GET['accent'] ?? '')) ? strtolower($_GET['accent']) : '';
+$accentInk = $accent !== '' && (0.299 * hexdec(substr($accent, 0, 2)) + 0.587 * hexdec(substr($accent, 2, 2)) + 0.114 * hexdec(substr($accent, 4, 2))) > 170 ? '#16181d' : '#fff';
 $allDigital = $items && !array_filter($items, fn($it) => empty($it['p']['is_digital']));
 
 /** True when everything being bought is digital: nothing to ship, so no phone or address is asked. */
@@ -135,6 +139,13 @@ label.f{display:block;margin:10px 0 0}label.f span{display:block;font-size:12px;
 .ft a{color:#15171e;font-weight:700;display:inline-flex;align-items:center;gap:7px}
 .ft svg{height:18px;width:auto;display:block}
 .hp{position:absolute;left:-9999px}
+<?php if ($bare): ?>
+body{font-size:15px;color:#16181d}
+.w{border:0;background:transparent;border-radius:0;max-width:none}
+.it{border-color:#e3e6eb;border-radius:10px}.grid{padding:0 0 12px}.bar{padding:12px 0}#co{padding:4px 0 14px;border-top-color:#e3e6eb}
+.ft{display:none}.ok{padding:18px 0}
+.btn{border-radius:8px;<?= $accent !== '' ? 'background:#' . $accent . ';color:' . $accentInk . ';' : '' ?>}.btn:hover{<?= $accent !== '' ? 'background:#' . $accent . ';' : '' ?>filter:brightness(.92)}
+<?php endif; ?>
 </style></head><body>
 <div class="w" id="w">
 <?php if (!$items): ?>
