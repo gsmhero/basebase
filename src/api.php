@@ -113,7 +113,7 @@ $s = api_seller($ag, $sid);
 $vid = (int)$s['vid'];
 
 /* GET /sellers/{id} */
-if ($sub === '' && $method === 'GET') api_out(['seller_id' => (int)$s['id'], 'email' => $s['email'], 'name' => $s['name'], 'shop_name' => $s['shop_name'], 'shop_url' => site_url() . '/shop/' . $s['slug']]);
+if ($sub === '' && $method === 'GET') api_out(['seller_id' => (int)$s['id'], 'email' => $s['email'], 'name' => $s['name'], 'shop_name' => $s['shop_name'], 'shop_url' => site_url() . '/shop/' . $s['slug'], 'embed_code' => embed_code(site_url() . '/embed/shop/' . $vid)]);
 
 /* PATCH /sellers/{id} — rename the shop */
 if ($sub === '' && $method === 'PATCH') {
