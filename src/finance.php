@@ -18,20 +18,36 @@ function delivered_statuses(): array { return shipped_counts_as_delivered() ? ['
  *  Safe to repeat: every leg has a unique ref, so it is credited once and reversed once. $mark prefixes the note of a credit. */
 function settle_item(array $it, bool $on, string $mark = ''): void {
     $s = (int)val('SELECT user_id FROM vendors WHERE id = ?', [$it['vendor_id']]);
-    $net = round($it['price'] * $it['qty'] - $it['commission'] - $it['reseller_fee'], 2);
-    $legs = [['oi' . $it['id'] . ':s', $s, $net, 'sale', tu($s, 'Sale: {title}', ['title' => $it['title']])]];
-    if ($it['reseller_id']) { $ru = (int)val('SELECT user_id FROM vendors WHERE id = ?', [$it['reseller_id']]); $legs[] = ['oi' . $it['id'] . ':r', $ru, (float)$it['reseller_fee'], 'commission', tu($ru, 'Commission: {title}', ['title' => $it['title']])]; }
+    $gw = (float)($it['goodwill_fee'] ?? 0); $sp = (float)($it['support_fee'] ?? 0);
+    $net = round($it['price'] * $it['qty'] - $it['commission'] - $it['reseller_fee'] - $gw - $sp, 2);
+    $ref = 'oi' . $it['id'];
+    // A seller linked to Sysfera is paid into the hub wallets: the net into the VIP Wallet, Goodwill into the Invest VIP Wallet, Support into the Support user's VIP Wallet.
+    // Anything that cannot go there (hub not configured, no valid Support user) stays with the seller, so no money is lost.
+    $sid = hub_on() ? hub_sid_for_user($s) : null;
+    $supportSid = $sp > 0 ? hub_sid((string)($it['support_user'] ?? '')) : null;
+    if ($sid === null) $net = round($net + $gw + $sp, 2);
+    elseif ($sp > 0 && $supportSid === null) $net = round($net + $sp, 2);
+    $legs = [];
+    if ($sid === null) $legs[] = [$ref . ':s', $s, $net, 'sale', tu($s, 'Sale: {title}', ['title' => $it['title']])];
+    if ($it['reseller_id']) { $ru = (int)val('SELECT user_id FROM vendors WHERE id = ?', [$it['reseller_id']]); $legs[] = [$ref . ':r', $ru, (float)$it['reseller_fee'], 'commission', tu($ru, 'Commission: {title}', ['title' => $it['title']])]; }
     $agentFee = (float)($it['agent_fee'] ?? 0);
-    if ($agentFee > 0 && $it['agent_id']) { $gu = (int)val('SELECT user_id FROM agents WHERE id = ?', [$it['agent_id']]); $legs[] = ['oi' . $it['id'] . ':g', $gu, $agentFee, 'commission', tu($gu, 'Agency fee: {title}', ['title' => $it['title']])]; }
-    $legs[] = ['oi' . $it['id'] . ':a', admin_user_id(), round((float)$it['commission'] - $agentFee, 2), 'commission', tu(admin_user_id(), 'Platform margin: {title}', ['title' => $it['title']])];
-    foreach ($legs as [$ref, $uid, $amt, $type, $note]) {
+    if ($agentFee > 0 && $it['agent_id']) { $gu = (int)val('SELECT user_id FROM agents WHERE id = ?', [$it['agent_id']]); $legs[] = [$ref . ':g', $gu, $agentFee, 'commission', tu($gu, 'Agency fee: {title}', ['title' => $it['title']])]; }
+    $legs[] = [$ref . ':a', admin_user_id(), round((float)$it['commission'] - $agentFee, 2), 'commission', tu(admin_user_id(), 'Platform margin: {title}', ['title' => $it['title']])];
+    foreach ($legs as [$lref, $uid, $amt, $type, $note]) {
         if (!$uid || $amt <= 0) continue;
         if ($on) {
             if ($mark !== '') $note = mb_substr($mark . $note, 0, 255);
-            $ins = q('INSERT IGNORE INTO wallet_tx (user_id, amount, type, ref, note) VALUES (?,?,?,?,?)', [$uid, $amt, $type, $ref, $note]);
+            $ins = q('INSERT IGNORE INTO wallet_tx (user_id, amount, type, ref, note) VALUES (?,?,?,?,?)', [$uid, $amt, $type, $lref, $note]);
             if ($ins->rowCount()) emit_for_user($uid, 'wallet.credited', ['amount' => $amt, 'type' => $type, 'note' => $note, 'balance' => wallet_balance($uid)]);
-        } elseif (val('SELECT 1 FROM wallet_tx WHERE ref = ?', [$ref])) q('INSERT IGNORE INTO wallet_tx (user_id, amount, type, ref, note) VALUES (?,?,?,?,?)', [$uid, -$amt, 'adjust', $ref . ':rev', tu($uid, 'Return: {title}', ['title' => $it['title']])]);
+        } elseif (val('SELECT 1 FROM wallet_tx WHERE ref = ?', [$lref])) q('INSERT IGNORE INTO wallet_tx (user_id, amount, type, ref, note) VALUES (?,?,?,?,?)', [$uid, -$amt, 'adjust', $lref . ':rev', tu($uid, 'Return: {title}', ['title' => $it['title']])]);
     }
+    if ($on && $sid !== null) {
+        $m = $mark;
+        if ($net > 0) hub_queue($ref . ':s', $sid, 'vip', $net, $m . 'Sale: ' . $it['title']);
+        if ($gw > 0) hub_queue($ref . ':w', $sid, 'invest', $gw, $m . 'Goodwill: ' . $it['title']);
+        if ($sp > 0 && $supportSid !== null) hub_queue($ref . ':u', $supportSid, 'vip', $sp, $m . 'Support: ' . $it['title']);
+    }
+    if (!$on) foreach ([':s', ':w', ':u'] as $suffix) hub_reverse($ref . $suffix);   // what was sent to the hub: a leg not yet sent is cancelled, a sent one is taken back
 }
 
 /** Changes the status of one order item: settles wallets, updates the order, notifies the customer and the partner site. */

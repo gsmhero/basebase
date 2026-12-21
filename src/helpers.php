@@ -112,23 +112,13 @@ function eff_price(array $p, string $variant = ''): float {
     }
     return (float)$p['price'];   // customers always see and pay the public price
 }
-/** What the supplier receives for one unit sold at $unit (the "promo" price, scaled for variants). */
-function base_price(array $p, float $unit): float {
-    $pr = (float)($p['promo_price'] ?? 0); $pp = (float)$p['price'];
-    return ($pr > 0 && $pp > 0 && $pr < $pp) ? round($unit * $pr / $pp, 2) : $unit;
-}
 function setting(string $k, string $d = ''): string {
     static $c;
     $c ??= array_column(rows('SELECT k, v FROM settings'), 'v', 'k');
     return $c[$k] ?? $d;
 }
-function platform_pct(): float { return max(0.0, min(100.0, (float)setting('platform_commission', '10'))); }
-/** Split of the margin (price − supplier price): [admin fee, reseller share]. No reseller → admin keeps all of it. */
-function item_split(array $p, float $unit, int $qty, bool $hasReseller): array {
-    $margin = max(0.0, ($unit - base_price($p, $unit)) * $qty);
-    $fee = round($margin * platform_pct() / 100, 2);                  // total platform commission (Basebase + agent)
-    return [$fee, $hasReseller ? round($margin - $fee, 2) : 0.0];     // no blogger: the seller keeps the rest of the margin
-}
+require_once __DIR__ . '/split.php';   // base_price, platform_pct, item_extras, item_split
+require_once __DIR__ . '/hub.php';     // Sysfera hub wallets (hub_routable, hub_queue, profit_split_input)
 /** The active Agent a seller (vendor id) belongs to, if any. */
 function agent_for_vendor(int $vendorId): ?array {
     return row("SELECT a.id, a.user_id, a.agency_fee FROM vendors v JOIN users u ON u.id = v.user_id JOIN agents a ON a.id = u.agent_id WHERE v.id = ? AND a.status = 'active'", [$vendorId]) ?: null;
@@ -592,13 +582,17 @@ function place_order(int $customerId, array $lines, array $f, string $pay): int 
                 $ru = (int)val('SELECT user_id FROM vendors WHERE id = ?', [$reseller]);
                 if (!$ru || $ru === $customerId || $reseller === (int)$p['vendor_id']) $reseller = 0;
             }
+            // Goodwill and Support are paid to the Sysfera hub wallets: only for a seller linked to Sysfera while the hub is configured
+            if (!hub_routable((int)val('SELECT user_id FROM vendors WHERE id = ?', [$p['vendor_id']]))) { $p['goodwill_pct'] = 0; $p['support_pct'] = 0; }
             [$fee, $rfee] = item_split($p, (float)$l['unit'], (int)$l['qty'], (bool)$reseller);
+            [$gwfee, $spfee] = item_extras($p, (float)$l['unit'], (int)$l['qty']);
+            if ($spfee <= 0 || trim((string)($p['support_user'] ?? '')) === '') { if ($spfee > 0) { $rfee = $reseller ? round($rfee + $spfee, 2) : 0.0; } $spfee = 0.0; }
             $ag = agent_for_vendor((int)$p['vendor_id']);
             $afee = agent_cut($p, (float)$l['unit'], (int)$l['qty'], $fee, $ag);
-            q('INSERT INTO order_items (order_id, product_id, vendor_id, qty, price, commission, agent_id, agent_fee, fulfillment, item_status, reseller_id, reseller_fee, title, variant, license_term, renew_key_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-              [$oid, $p['id'], $p['vendor_id'], $l['qty'], $l['unit'], $fee, $ag['id'] ?? null, $afee, $p['is_dropship'] ? 'dropship' : 'vendor', 'pending', $reseller ?: null, $rfee, $p['title'], $l['variant'], !empty($p['is_digital']) ? license_term($p) : null, $l['renew'] ?? null]);
+            q('INSERT INTO order_items (order_id, product_id, vendor_id, qty, price, commission, goodwill_fee, support_fee, support_user, agent_id, agent_fee, fulfillment, item_status, reseller_id, reseller_fee, title, variant, license_term, renew_key_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+              [$oid, $p['id'], $p['vendor_id'], $l['qty'], $l['unit'], $fee, $gwfee, $spfee, $spfee > 0 ? $p['support_user'] : null, $ag['id'] ?? null, $afee, $p['is_dropship'] ? 'dropship' : 'vendor', 'pending', $reseller ?: null, $rfee, $p['title'], $l['variant'], !empty($p['is_digital']) ? license_term($p) : null, $l['renew'] ?? null]);
             $iid = (int)$pdo->lastInsertId();
-            $hooks[] = [(int)$p['vendor_id'], ['order_id' => $oid, 'item_id' => $iid, 'title' => $p['title'], 'external_id' => $p['external_id'] ?? null, 'variant' => $l['variant'], 'qty' => (int)$l['qty'], 'price' => (float)$l['unit'], 'seller_receives' => round($l['unit'] * $l['qty'] - $fee - $rfee, 2)]];
+            $hooks[] = [(int)$p['vendor_id'], ['order_id' => $oid, 'item_id' => $iid, 'title' => $p['title'], 'external_id' => $p['external_id'] ?? null, 'variant' => $l['variant'], 'qty' => (int)$l['qty'], 'price' => (float)$l['unit'], 'seller_receives' => round($l['unit'] * $l['qty'] - $fee - $rfee - $gwfee - $spfee, 2)]];
             $notify[(int)val('SELECT user_id FROM vendors WHERE id = ?', [$p['vendor_id']])][] = $p['title'];
             if ($reseller) $notify[(int)val('SELECT user_id FROM vendors WHERE id = ?', [$reseller])][] = $p['title'];
         }

@@ -61,8 +61,12 @@ Category: send `category_id` (from `GET /categories`) and, for older servers, `c
 ```json
 {
   "title": "…", "description": "…", "category": "Kitchen",
-  "price": 2450.00,          // public price
-  "promo_price": 1800.00,    // what the seller receives
+  "price": 2450.00,          // Public Price: what the customer pays
+  "promo_price": 1800.00,    // Selling Price: what the seller receives (Profit = price − promo_price)
+  "goodwill_pct": 5,         // % of the Profit that goes to the seller's Invest VIP Wallet (0–100, default 0)
+  "support_pct": 3,          // % of the Profit that goes to the Support user (0–100, default 0)
+  "support_user_id": "12@sysfera.vaibcode.ru",   // Sysfera user id (number@site; a bare number means a user of the seller's own site); required when support_pct > 0
+  "support_title": "Village school", "support_description": "What the support is for",   // shown to buyers on the product page; required when support_pct > 0
   "stock": 12,
   "variants": [{ "name": "Blue / M", "stock": 4, "price": 2450.00 }],
   "images": ["https://…/1.jpg"],
@@ -70,6 +74,8 @@ Category: send `category_id` (from `GET /categories`) and, for older servers, `c
   "sku": "WM-0042"
 }
 ```
+
+Names: `price` is the **Public Price**, `promo_price` the **Selling Price**; `0` or a value not below the price means "no Selling Price" (the seller then keeps the whole margin minus the commissions, as before). The product JSON returned by the API carries the same six extra fields. Validation (`422 validation`): `goodwill_pct` and `support_pct` between 0 and 100; Platform % + Goodwill % + Support % ≤ 100; with `support_pct > 0` the three `support_*` fields are required and the Support user must not be empty. Sending none of the new fields keeps what the product has.
 
 Custom fields are stored as `products.specs` (ordered key/value list). Any new key is allowed; Basebase shows them as-is.
 
@@ -116,15 +122,30 @@ A buyer's message to a seller raises `message.received` (`seller_id` is the sell
 
 ## 6. Commission (implemented)
 
-All percentages are of the **margin = price − promo price** per unit.
+All percentages are of the **Profit = Public Price − Selling Price** (the "margin") per unit.
 
-* `platform total = margin × Platform commission %` (global setting, default 10%).
-* With a Blogger: `blogger = margin − platform total`. Without: the seller keeps `margin − platform total`.
-* With an Agent: `agency fee = margin × Agency fee %`, capped at the platform total. It is **part of** the platform total (never added on top): `Basebase part = platform total − agency fee`. Seller and blogger receive the same amounts as without an agent.
-* Wallet legs on `Delivered` (refs `oi{id}:s` seller, `:r` blogger, `:g` agent, `:a` Basebase). `Returned` reverses all of them.
+* `platform total = Profit × Platform commission %` (global setting, default 10%).
+* `goodwill = Profit × Goodwill %`, `support = Profit × Support %` (set per product, default 0). Platform % + Goodwill % + Support % never exceed 100.
+* The rest of the Profit (`Profit − platform total − goodwill − support`) goes as before: to the Blogger when a blogger sold the product, otherwise to the seller.
+* With an Agent: `agency fee = Profit × Agency fee %`, capped at the platform total. It is **part of** the platform total (never added on top): `Basebase part = platform total − agency fee`.
+* The seller's net per item is `price × qty − platform total − blogger − goodwill − support`; it equals the Selling Price × qty plus the unclaimed rest of the Profit. `seller_receives` in the order payload is this net.
+* Wallet legs on `Delivered` (refs `oi{id}:s` seller, `:r` blogger, `:g` agent, `:a` Basebase, `:w` goodwill, `:u` support). `Returned` reverses all of them.
+* **Sellers linked to Sysfera** (managed sellers of an active Agent) when the hub is configured (section 7): the seller leg, the goodwill leg and the support leg are **not** credited to the Basebase wallet; they are sent to the Sysfera hub wallets instead (seller → VIP Wallet, goodwill → seller's Invest VIP Wallet, support → the Support user's VIP Wallet). Blogger, agent and Basebase legs stay in Basebase. Other sellers are unchanged. Without a hub configuration everything stays in Basebase wallets.
 * **Temporary testing mode** (off by default; Basebase administrator): while on, a change to `shipped` makes the same wallet legs as `delivered` (notes start with `[test]`) and the order can become `done`. The item status stays `shipped`; a later `delivered` does not credit again.
 
-## 7. Open points (to decide before building the API)
+## 7. Hub wallets (Basebase calls the Sysfera hub)
+
+Used only when the Basebase administrator has set the hub address and the shared secret (Users manager → Sysfera hub). Base `https://core.sysfera.ru` (the hub's own address).
+
+`POST /api/wallets/credit` with the same signing as section 3 but the secret is the **hub key** (created by a hub administrator in Sysfera Wallets → Administration → Basebase key) and the header `X-BB-Hub: basebase`. Body:
+
+```json
+{ "legs": [ { "ref": "oi8841:s", "sid": "12@sysfera.vaibcode.ru", "wallet": "vip", "cents": 180000, "note": "Sale: Mug" } ] }
+```
+
+`wallet` is `vip` or `invest`; `cents` is in kopecks (1 VIP = 1 ₽); a negative amount takes the money back (a return). Answer `200 { results: [ { ref, status } ] }` with `status` `ok`, `duplicate` (the same `ref` was made before, nothing changed) or an error key (`no_user`, `funds`, `bad_wallet`, `bad_amount`). Idempotent by `ref`; the timestamp must be within 5 minutes. Basebase keeps unsent legs in an outbox and retries them (back-off up to 8 attempts, then `failed`, shown to the administrator). The hub accepts a user id as `number@site` with or without `www.`.
+
+## 8. Open points (to decide before building the API)
 
 1. Rate limits and maximum payload sizes.
 2. ~~Managed sellers' login~~ — decided: they get a "set password" email link and can use basebase.ru directly.

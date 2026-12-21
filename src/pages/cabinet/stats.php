@@ -5,14 +5,14 @@ $month = preg_match('/^\d{4}-\d{2}$/', $_GET['m'] ?? '') ? $_GET['m'] : date('Y-
 $from = $month . '-01'; $to = date('Y-m-d', strtotime("$from +1 month"));
 $days = (int)date('t', strtotime($from));
 $mine = "(oi.vendor_id = $vid OR oi.reseller_id = $vid)";
-$profit = "CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee ELSE oi.reseller_fee END";
+$profit = "CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee-oi.goodwill_fee-oi.support_fee ELSE oi.reseller_fee END";
 
 $daily = array_fill(1, $days, 0.0);
 foreach (rows("SELECT DAY(o.created_at) d, SUM($profit) pr FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE $mine AND o.created_at >= ? AND o.created_at < ? GROUP BY d", [$from, $to]) as $r) $daily[(int)$r['d']] = (float)$r['pr'];
 $max = max($daily) ?: 1;
 
 $tot = row("SELECT COALESCE(SUM(oi.qty),0) sold, COALESCE(SUM(oi.price*oi.qty),0) rev, COALESCE(SUM($profit),0) pr, COUNT(DISTINCT oi.order_id) orders FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE $mine AND o.created_at >= ? AND o.created_at < ?", [$from, $to]);
-$role = row("SELECT COALESCE(SUM(CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee ELSE 0 END),0) as supplier_pr, COALESCE(SUM(CASE WHEN oi.reseller_id = $vid THEN oi.reseller_fee ELSE 0 END),0) as reseller_pr FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE $mine AND o.created_at >= ? AND o.created_at < ?", [$from, $to]);
+$role = row("SELECT COALESCE(SUM(CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee-oi.goodwill_fee-oi.support_fee ELSE 0 END),0) as supplier_pr, COALESCE(SUM(CASE WHEN oi.reseller_id = $vid THEN oi.reseller_fee ELSE 0 END),0) as reseller_pr FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE $mine AND o.created_at >= ? AND o.created_at < ?", [$from, $to]);
 $top = rows("SELECT oi.title, SUM(oi.qty) sold, SUM(oi.price*oi.qty) rev, SUM($profit) pr FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE $mine AND o.created_at >= ? AND o.created_at < ? GROUP BY oi.product_id, oi.title ORDER BY pr DESC LIMIT 10", [$from, $to]);
 $wallet = rows('SELECT * FROM wallet_tx WHERE user_id = ? ORDER BY id DESC LIMIT 8', [$u['id']]);
 

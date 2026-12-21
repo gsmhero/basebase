@@ -64,6 +64,7 @@ if (is_post()) {
     else {
         $promo = (float)str_replace(',', '.', (string)($_POST['promo_price'] ?? 0));
         $promo = ($promo > 0 && $promo < $price) ? $promo : null;
+        [$gw, $sp, $spUser, $spTitle, $spDesc, $splitErr] = profit_split_input($_POST, (int)$u['id'], $p);
         $attrs = []; foreach ((array)($_POST['a_name'] ?? []) as $i => $n) { $n = trim($n); $vv = trim((string)($_POST['a_value'][$i] ?? '')); if ($n !== '' && $vv !== '') $attrs[] = ['section' => trim((string)($_POST['a_section'][$i] ?? '')), 'name' => $n, 'value' => $vv]; }
         $variants = []; foreach ((array)($_POST['v_name'] ?? []) as $i => $n) { $n = trim($n); if ($n !== '') $variants[] = ['name' => $n, 'price' => (float)str_replace(',', '.', (string)($_POST['v_price'][$i] ?? 0)), 'stock' => max(0, (int)($_POST['v_stock'][$i] ?? 0))]; }
         $stock = $variants ? array_sum(array_column($variants, 'stock')) : max(0, (int)($_POST['stock'] ?? 0));
@@ -77,20 +78,24 @@ if (is_post()) {
             in_array($_POST['status'] ?? '', ['active', 'draft'], true) ? $_POST['status'] : 'active', $image,
             json_encode($gallery), json_encode($attrs, JSON_UNESCAPED_UNICODE), $variants ? json_encode($variants, JSON_UNESCAPED_UNICODE) : null];
         $data[6] = max(0, min(70, $data[6]));
-        if ($p) { q('UPDATE products SET title=?, short_desc=?, description=?, price=?, promo_price=?, stock=?, reseller_pct=?, category_id=?, sku=?, status=?, image=?, gallery=?, attrs=?, variants=? WHERE id=?', [...$data, $p['id']]); $pid = (int)$p['id']; }
-        else { q('INSERT INTO products (title, short_desc, description, price, promo_price, stock, reseller_pct, category_id, sku, status, image, gallery, attrs, variants, vendor_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [...$data, $vid]); $pid = (int)db()->lastInsertId(); }
+        $split = [$gw, $sp, $spUser, $spTitle, $spDesc];
+        if ($splitErr) flash($splitErr, 'bad');
+        else {
+        if ($p) { q('UPDATE products SET title=?, short_desc=?, description=?, price=?, promo_price=?, stock=?, reseller_pct=?, category_id=?, sku=?, status=?, image=?, gallery=?, attrs=?, variants=?, goodwill_pct=?, support_pct=?, support_user=?, support_title=?, support_desc=? WHERE id=?', [...$data, ...$split, $p['id']]); $pid = (int)$p['id']; }
+        else { q('INSERT INTO products (title, short_desc, description, price, promo_price, stock, reseller_pct, category_id, sku, status, image, gallery, attrs, variants, goodwill_pct, support_pct, support_user, support_title, support_desc, vendor_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [...$data, ...$split, $vid]); $pid = (int)db()->lastInsertId(); }
         vendor_enforce_hidden($vid, $pid);
         flash($p ? t('Product saved.') : t('Product added.'));
         redirect('/product/' . $pid);
+        }
     }
 }
 
-$vals = $p ?? ['title' => '', 'short_desc' => '', 'description' => '', 'price' => '', 'promo_price' => '', 'stock' => 0, 'reseller_pct' => 15, 'category_id' => 0, 'sku' => '', 'status' => 'active', 'image' => '', 'gallery' => '[]', 'attrs' => '[]', 'variants' => '[]'];
+$vals = $p ?? ['title' => '', 'short_desc' => '', 'description' => '', 'price' => '', 'promo_price' => '', 'stock' => 0, 'reseller_pct' => 15, 'category_id' => 0, 'sku' => '', 'status' => 'active', 'image' => '', 'gallery' => '[]', 'attrs' => '[]', 'variants' => '[]', 'goodwill_pct' => 0, 'support_pct' => 0, 'support_user' => '', 'support_title' => '', 'support_desc' => ''];
 $vals = array_merge($vals, array_intersect_key($_POST, $vals));
 $tree = categories_tree(false, (int)$vals['category_id']);   // a hidden category stays selectable on the product that has it
 $attrs = json_decode($p['attrs'] ?? '[]', true) ?: []; $variants = json_decode($p['variants'] ?? '[]', true) ?: []; $gallery = json_decode($p['gallery'] ?? '[]', true) ?: [];
 
-layout($p ? t('Edit product') : t('Add product'), function () use ($p, $vals, $tree, $attrs, $variants, $gallery) { ?>
+layout($p ? t('Edit product') : t('Add product'), function () use ($u, $p, $vals, $tree, $attrs, $variants, $gallery) { ?>
 <div class="card-h"><div><div class="crumbs" style="margin:0"><a href="/cabinet/products"><?= t('My products') ?></a> /</div><h2 style="margin:0"><?= $p ? t('Edit product') : t('Add product') ?></h2></div></div>
 <form method="post" enctype="multipart/form-data" class="dash-grid"><?= csrf_field() ?>
   <section class="card span-8">
@@ -116,9 +121,10 @@ layout($p ? t('Edit product') : t('Add product'), function () use ($p, $vals, $t
 
   <section class="span-4" style="display:grid;gap:22px;align-content:start">
     <div class="card"><h3><?= t('Pricing &amp; stock') ?></h3>
-      <?= field(t('Price, ₽ (shown to customers)'), 'price', $vals['price'], 'number', 'step="0.01" min="0" required id="f-price"') ?>
-      <?= field(t('Promo price, ₽ (you receive)'), 'promo_price', $vals['promo_price'], 'number', 'step="0.01" min="0" id="f-promo"') ?>
-      <div class="notice sm" id="split" data-pct="<?= e(platform_pct()) ?>" style="margin:-4px 0 14px"><?= th('Customers only see the Price. The difference between Price and Promo price is the margin: it goes to the blogger who sold the product, minus the platform commission ({pct}%). Without a blogger you keep the margin minus the platform commission.', ['pct' => rtrim(rtrim(number_format(platform_pct(), 2), '0'), '.')]) ?><div id="split-out" style="margin-top:6px;font-weight:600"></div></div>
+      <?= field(t('Public Price, ₽ (shown to customers)'), 'price', $vals['price'], 'number', 'step="0.01" min="0" required id="f-price"') ?>
+      <?= field(t('Selling Price, ₽ (you receive)'), 'promo_price', $vals['promo_price'], 'number', 'step="0.01" min="0" id="f-promo"') ?>
+      <div class="notice sm" id="split" data-pct="<?= e(platform_pct()) ?>" style="margin:-4px 0 14px"><?= th('Customers only see the Public Price. The difference between the Public Price and the Selling Price is the Profit: it goes to the blogger who sold the product, minus the platform commission ({pct}%), Goodwill and Support. Without a blogger you keep it.', ['pct' => rtrim(rtrim(number_format(platform_pct(), 2), '0'), '.')]) ?><div id="split-out" style="margin-top:6px;font-weight:600"></div></div>
+      <?php profit_split_fields($vals, (int)$u['id']); ?>
       <?= field(t('Stock, pc (simple product)'), 'stock', $vals['stock'], 'number', 'min="0"') ?>
       <label class="fld"><span><?= t('Status') ?></span><select name="status"><option value="active" <?= $vals['status'] === 'active' ? 'selected' : '' ?>><?= t('Active — visible in catalog') ?></option><option value="draft" <?= $vals['status'] === 'draft' ? 'selected' : '' ?>><?= t('Draft — hidden') ?></option></select></label>
     </div>

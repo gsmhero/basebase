@@ -70,7 +70,8 @@ function api_variants($v): array {
     return $out;
 }
 function api_product_json(array $p): array {
-    return ['product_id' => (int)$p['id'], 'external_id' => $p['external_id'], 'status' => $p['status'], 'category_id' => !empty($p['category_id']) ? (int)$p['category_id'] : null, 'url' => site_url() . '/product/' . $p['id']];
+    return ['product_id' => (int)$p['id'], 'external_id' => $p['external_id'], 'status' => $p['status'], 'category_id' => !empty($p['category_id']) ? (int)$p['category_id'] : null, 'url' => site_url() . '/product/' . $p['id'],
+        'goodwill_pct' => (float)($p['goodwill_pct'] ?? 0), 'support_pct' => (float)($p['support_pct'] ?? 0), 'support_user_id' => $p['support_user'] ?? null, 'support_title' => $p['support_title'] ?? null, 'support_description' => $p['support_desc'] ?? null];
 }
 
 /* ---------- routing ---------- */
@@ -141,6 +142,12 @@ if ($sub === 'products' && $sub2 !== '') {
         $title = api_str($in['title'] ?? '', 255); $price = (float)($in['price'] ?? 0);
         if ($title === '' || $price <= 0) api_err('validation', 'title and a price greater than zero are required.', 422);
         $promo = (float)($in['promo_price'] ?? 0); $promo = ($promo > 0 && $promo < $price) ? $promo : null;
+        // Goodwill % / Support % of the Profit (only for sellers linked to Sysfera while the hub is configured); not sent = kept
+        $splitKeys = ['goodwill_pct', 'support_pct', 'support_user_id', 'support_title', 'support_description'];
+        if (array_intersect($splitKeys, array_keys($in))) {
+            [$gw, $sp, $spUser, $spTitle, $spDesc, $splitErr] = profit_split_input(['goodwill_pct' => $in['goodwill_pct'] ?? ($p['goodwill_pct'] ?? 0), 'support_pct' => $in['support_pct'] ?? ($p['support_pct'] ?? 0), 'support_user' => $in['support_user_id'] ?? ($p['support_user'] ?? ''), 'support_title' => $in['support_title'] ?? ($p['support_title'] ?? ''), 'support_desc' => $in['support_description'] ?? ($p['support_desc'] ?? '')], (int)val('SELECT user_id FROM vendors WHERE id = ?', [$vid]), $p);
+            if ($splitErr) api_err('validation', $splitErr, 422);
+        } else { [$gw, $sp, $spUser, $spTitle, $spDesc] = [(float)($p['goodwill_pct'] ?? 0), (float)($p['support_pct'] ?? 0), $p['support_user'] ?? null, $p['support_title'] ?? null, $p['support_desc'] ?? null]; }
         $variants = api_variants($in['variants'] ?? []);
         $stock = $variants ? array_sum(array_column($variants, 'stock')) : max(0, (int)($in['stock'] ?? 0));
         $cat = category_resolve((int)($in['category_id'] ?? 0), api_str($in['category'] ?? '', 120));
@@ -163,9 +170,9 @@ if ($sub === 'products' && $sub2 !== '') {
             $saved = array_values(array_filter(array_map('api_fetch_image', $urls)));
             if ($saved) { $image = $saved[0]; $gallery = array_slice($saved, 1); $hash = md5(implode('|', $urls)); }
         }
-        $data = [$title, $short, $desc, $price, $promo, $stock, $cat, api_str($in['sku'] ?? '', 80) ?: null, $status, $image, json_encode($gallery), json_encode($attrs, JSON_UNESCAPED_UNICODE), $variants ? json_encode($variants, JSON_UNESCAPED_UNICODE) : null, $hash];
-        if ($p) { q('UPDATE products SET title=?, short_desc=?, description=?, price=?, promo_price=?, stock=?, category_id=?, sku=?, status=?, image=?, gallery=?, attrs=?, variants=?, ext_img_hash=? WHERE id=?', [...$data, $p['id']]); $pid = (int)$p['id']; $created = false; }
-        else { q('INSERT INTO products (title, short_desc, description, price, promo_price, stock, category_id, sku, status, image, gallery, attrs, variants, ext_img_hash, vendor_id, external_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [...$data, $vid, $ext]); $pid = (int)db()->lastInsertId(); $created = true; }
+        $data = [$title, $short, $desc, $price, $promo, $stock, $cat, api_str($in['sku'] ?? '', 80) ?: null, $status, $image, json_encode($gallery), json_encode($attrs, JSON_UNESCAPED_UNICODE), $variants ? json_encode($variants, JSON_UNESCAPED_UNICODE) : null, $hash, $gw, $sp, $spUser, $spTitle, $spDesc];
+        if ($p) { q('UPDATE products SET title=?, short_desc=?, description=?, price=?, promo_price=?, stock=?, category_id=?, sku=?, status=?, image=?, gallery=?, attrs=?, variants=?, ext_img_hash=?, goodwill_pct=?, support_pct=?, support_user=?, support_title=?, support_desc=? WHERE id=?', [...$data, $p['id']]); $pid = (int)$p['id']; $created = false; }
+        else { q('INSERT INTO products (title, short_desc, description, price, promo_price, stock, category_id, sku, status, image, gallery, attrs, variants, ext_img_hash, goodwill_pct, support_pct, support_user, support_title, support_desc, vendor_id, external_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [...$data, $vid, $ext]); $pid = (int)db()->lastInsertId(); $created = true; }
         vendor_enforce_hidden($vid, $pid);
         api_out(api_product_json(row('SELECT * FROM products WHERE id = ?', [$pid])) + ['created' => $created, 'category_unknown' => $catUnknown, 'images_requested' => count($urls), 'images_saved' => $image ? 1 + count($gallery) : 0], $created ? 201 : 200);
     }
@@ -199,7 +206,7 @@ if ($sub === 'orders') {
             'order_id' => (int)$i['order_id'], 'item_id' => (int)$i['id'], 'status' => $i['item_status'], 'payment_status' => $i['payment_status'], 'created_at' => date('c', strtotime($i['created_at'])),
             'customer' => ['name' => $i['cname'], 'phone' => $i['phone'], 'address' => $i['address'], 'delivery' => $i['delivery_method'], 'notes' => $i['notes']],
             'product' => ['external_id' => $i['external_id'], 'title' => $i['title'], 'variant' => $i['variant']],
-            'qty' => (int)$i['qty'], 'price' => (float)$i['price'], 'seller_receives' => round($i['price'] * $i['qty'] - $i['commission'] - $i['reseller_fee'], 2),
+            'qty' => (int)$i['qty'], 'price' => (float)$i['price'], 'seller_receives' => round($i['price'] * $i['qty'] - $i['commission'] - $i['reseller_fee'] - (float)($i['goodwill_fee'] ?? 0) - (float)($i['support_fee'] ?? 0), 2),
         ], $items)]);
     }
     if ($method === 'PATCH' && ctype_digit((string)$sub2)) {

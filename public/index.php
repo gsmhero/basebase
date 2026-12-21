@@ -8,6 +8,7 @@ require ROOT . '/src/mail.php';
 require ROOT . '/src/finance.php';
 require ROOT . '/src/content.php';
 require ROOT . '/src/webhooks.php';
+
 require_once ROOT . '/src/digital.php';
 
 set_exception_handler(function (Throwable $e) {

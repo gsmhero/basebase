@@ -24,12 +24,12 @@ $topN = in_array((int)($_GET['n'] ?? 5), [5, 10, 20], true) ? (int)($_GET['n'] ?
 
 $mine = $vid ? "(oi.vendor_id = $vid OR oi.reseller_id = $vid)" : '0';
 $kp = $vid ? row("SELECT COALESCE(SUM(oi.price*oi.qty),0) rev, COALESCE(SUM(oi.qty),0) sold,
-   COALESCE(SUM(CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee ELSE oi.reseller_fee END),0) profit
+   COALESCE(SUM(CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee-oi.goodwill_fee-oi.support_fee ELSE oi.reseller_fee END),0) profit
    FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE $mine AND o.created_at >= ? AND o.created_at < ?", [$from, $to]) : ['rev' => 0, 'sold' => 0, 'profit' => 0];
 
 $stats = $vid ? rows("SELECT p.id, p.title, p.price, p.views, c.name cat, p.category_id, v.shop_name owner,
    COALESCE(SUM(oi.qty),0) sold, COALESCE(SUM(oi.price*oi.qty),0) rev,
-   COALESCE(SUM(CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee ELSE oi.reseller_fee END),0) profit
+   COALESCE(SUM(CASE WHEN oi.vendor_id = $vid THEN oi.price*oi.qty-oi.commission-oi.reseller_fee-oi.goodwill_fee-oi.support_fee ELSE oi.reseller_fee END),0) profit
    FROM products p JOIN vendors v ON v.id = p.vendor_id LEFT JOIN categories c ON c.id = p.category_id
    LEFT JOIN order_items oi ON oi.product_id = p.id AND $mine AND oi.order_id IN (SELECT id FROM orders WHERE created_at >= ? AND created_at < ?)
    WHERE p.vendor_id = $vid OR p.id IN (SELECT product_id FROM collection_items WHERE vendor_id = $vid)

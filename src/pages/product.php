@@ -76,9 +76,16 @@ layout($p['title'], function () use ($p, $variants, $gallery, $groups, $stock, $
         <?php if (!empty($p['is_digital'])): ?><div class="r"><span class="muted"><?= t('Delivery') ?></span><b><?= $stock > 0 ? t('License key and download link by email') : '<span style="color:var(--bad)">' . t('Out of stock') . '</span>' ?></b></div><?php else: ?>
         <div class="r"><span class="muted"><?= t('Stock') ?></span><b><?= $stock > 0 ? e(t('{n} pc', ['n' => num($stock)])) : '<span style="color:var(--bad)">' . t('Out of stock') . '</span>' ?></b></div><?php endif; ?>
         <?php if (can_resell($u) && (int)$p['owner_uid'] !== (int)$u['id']): ?><div class="r"><span class="muted"><?= t('You earn per sale') ?></span><b style="color:var(--ok)"><?= money(reseller_earn($p)) ?></b></div><?php endif; ?>
-        <?php if ($isOwner && (float)$p['promo_price'] > 0): ?><div class="r"><span class="muted"><?= t('You receive (supplier price)') ?></span><b><?= money($p['promo_price']) ?></b></div><?php endif; ?>
+        <?php $spOn = (float)($p['support_pct'] ?? 0) > 0 && trim((string)($p['support_user'] ?? '')) !== '' && trim((string)($p['support_title'] ?? '')) !== ''; [$gwOne, $spOne] = item_extras($p, (float)$p['price'], 1);
+        if ($isOwner && $gwOne > 0): ?><div class="r"><span class="muted"><?= t('Goodwill') ?></span><b><?= money($gwOne) ?></b></div><?php endif; ?>
+        <?php if ($spOn): ?><div class="r"><span class="muted"><?= t('Target support') ?></span><span><?php if ($isOwner): ?><b><?= money($spOne) ?></b> <?php endif; ?><button type="button" class="btn sm" onclick="document.getElementById('sup-dlg').showModal()"><?= t('View') ?></button></span></div><?php endif; ?>
+        <?php if ($isOwner && (float)$p['promo_price'] > 0): ?><div class="r"><span class="muted"><?= t('Selling Price (you receive)') ?></span><b><?= money($p['promo_price']) ?></b></div><?php endif; ?>
       </div>
 
+      <?php if ($spOn): $supUrl = support_profile_url((string)$p['support_user']); ?>
+      <dialog id="sup-dlg" style="max-width:460px;width:92%;border:1px solid var(--line,#ddd);border-radius:14px;padding:22px"><h3 style="margin-top:0"><?= e($p['support_title']) ?></h3><p><?= nl2br(e((string)$p['support_desc'])) ?></p>
+        <form method="dialog" class="row" style="gap:8px;margin-top:14px"><?php if ($supUrl): ?><a class="btn gold" href="<?= e($supUrl) ?>" target="_blank" rel="noopener"><?= t('View Public Profile') ?></a><?php endif; ?><button class="btn"><?= t('Close') ?></button></form></dialog>
+      <?php endif; ?>
       <?php if ($ref): /* opened from a blog, shop or shared link: show the blogger, hide the product author */ ?>
       <div class="owner" style="margin-bottom:18px">
         <?= av_html($ref['shop_name'], $ref['avatar'] ?? '') ?>

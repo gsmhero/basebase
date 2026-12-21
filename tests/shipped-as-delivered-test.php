@@ -23,6 +23,7 @@ function wallet_balance(int $uid): float { return (float)val("SELECT COALESCE(SU
 function notify(int $uid, string $body, string $url = ''): void {}
 function emit_for_user(int $uid, string $event, array $data): void { $GLOBALS['events'][] = $event; }
 function emit_for_vendor(int $vid, string $event, array $data): void { $GLOBALS['events'][] = $event . ':' . $data['status']; }
+require __DIR__ . '/../src/hub.php';
 require __DIR__ . '/../src/finance.php';
 
 $fail = 0; $n = 0; $settings = []; $events = [];
@@ -34,6 +35,7 @@ foreach ([
     'CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INT, status TEXT)',
     'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, vendor_id INT, qty INT, price REAL, commission REAL, reseller_id INT, reseller_fee REAL, agent_id INT, agent_fee REAL, title TEXT, item_status TEXT)',
     'CREATE TABLE license_keys (id INTEGER PRIMARY KEY, order_item_id INT, revoked INT)',
+    "CREATE TABLE hub_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE, sid TEXT, wallet TEXT, cents INT, note TEXT DEFAULT '', status TEXT DEFAULT 'pending', attempts INT DEFAULT 0, next_try INT DEFAULT 0, last_error TEXT)",
     "CREATE TABLE wallet_tx (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, amount REAL, type TEXT, status TEXT DEFAULT 'done', ref TEXT UNIQUE, note TEXT)",
     'INSERT INTO vendors VALUES (10, 2), (11, 3)',
     'INSERT INTO agents VALUES (7, 4)',

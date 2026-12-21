@@ -120,9 +120,9 @@ layout($p ? t('Edit digital product') : t('Add new digital product'), function (
 
   <section class="span-4" style="display:grid;gap:22px;align-content:start">
     <div class="card"><h3><?= t('Price') ?></h3>
-      <?= field(t('Price, ₽ (shown to customers)'), 'price', $vals['price'], 'number', 'step="0.01" min="0" required id="f-price"') ?>
-      <?= field(t('Promo price, ₽ (you receive)'), 'promo_price', $vals['promo_price'], 'number', 'step="0.01" min="0" id="f-promo"') ?>
-      <div class="notice sm" id="split" data-pct="<?= e(platform_pct()) ?>" style="margin:-4px 0 14px"><?= th('Customers only see the Price. The difference between Price and Promo price is the margin: it goes to the blogger who sold the product, minus the platform commission ({pct}%). Without a blogger you keep the margin minus the platform commission.', ['pct' => rtrim(rtrim(number_format(platform_pct(), 2), '0'), '.')]) ?><div id="split-out" style="margin-top:6px;font-weight:600"></div></div>
+      <?= field(t('Public Price, ₽ (shown to customers)'), 'price', $vals['price'], 'number', 'step="0.01" min="0" required id="f-price"') ?>
+      <?= field(t('Selling Price, ₽ (you receive)'), 'promo_price', $vals['promo_price'], 'number', 'step="0.01" min="0" id="f-promo"') ?>
+      <div class="notice sm" id="split" data-pct="<?= e(platform_pct()) ?>" style="margin:-4px 0 14px"><?= th('Customers only see the Public Price. The difference between the Public Price and the Selling Price is the Profit: it goes to the blogger who sold the product, minus the platform commission ({pct}%), Goodwill and Support. Without a blogger you keep it.', ['pct' => rtrim(rtrim(number_format(platform_pct(), 2), '0'), '.')]) ?><div id="split-out" style="margin-top:6px;font-weight:600"></div></div>
       <label class="fld"><span><?= t('Status') ?></span><select name="status"><option value="active" <?= $vals['status'] === 'active' ? 'selected' : '' ?>><?= t('Active — visible in catalog') ?></option><option value="draft" <?= $vals['status'] === 'draft' ? 'selected' : '' ?>><?= t('Draft — hidden') ?></option></select></label>
     </div>
     <div class="card"><h3><?= t('License keys') ?></h3>
