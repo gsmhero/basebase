@@ -248,15 +248,21 @@ function license_activate(int $productId, string $code, string $deviceId): array
 }
 
 /** The text a seller pastes into an AI coder. English on purpose: it is read by the AI, not by the seller. */
-function license_ai_prompt(int $productId): string {
+function license_ai_prompt(?int $productId): string {   // null: the general file, to be filled in by the seller
     $url = site_url() . '/api/v1/license/activate';
-    $public = trim(product_signing($productId)['public_pem']);
-    $term = license_term(row('SELECT is_digital, license_term FROM products WHERE id = ?', [$productId]) ?? []);
-    $type = ['once' => 'one-time payment', 'month' => 'monthly subscription', 'year' => 'yearly subscription'][$term];
-    return <<<TXT
+    if ($productId === null) {
+        $intro = "# Add basebase.ru license activation to my program\n\nBefore you start, ask me for two values from my basebase cabinet (Digital Products, open the product, \"Instructions for your AI\"): the Product ID and the public key. Use them in place of YOUR_PRODUCT_ID and PASTE_THE_PUBLIC_KEY_HERE.\n\n";
+        $id = 'YOUR_PRODUCT_ID'; $public = 'PASTE_THE_PUBLIC_KEY_HERE'; $type = 'one-time payment, monthly or yearly subscription';
+    } else {
+        $intro = ''; $id = $productId;
+        $public = trim(product_signing($productId)['public_pem']);
+        $term = license_term(row('SELECT is_digital, license_term FROM products WHERE id = ?', [$productId]) ?? []);
+        $type = ['once' => 'one-time payment', 'month' => 'monthly subscription', 'year' => 'yearly subscription'][$term];
+    }
+    return $intro . <<<TXT
 Add license activation to my program. The license server is basebase.ru.
 
-Product ID: {$productId}
+Product ID: {$id}
 License type now: {$type} (handle both types as below, it can change)
 Activation URL: {$url}
 Public key (safe to embed in the program):
@@ -266,10 +272,10 @@ How it must work:
 1. At start, look for a saved license. If there is a valid one, run without using the network.
 2. Otherwise ask the user for the license key.
 3. Make a stable device_id for this computer: the SHA-256 hex of a machine identifier (never send personal data).
-4. Send POST to the activation URL with JSON {"product_id": {$productId}, "key": "<key>", "device_id": "<device_id>"}.
+4. Send POST to the activation URL with JSON {"product_id": {$id}, "key": "<key>", "device_id": "<device_id>"}.
 5. Success (HTTP 200): {"license": "<base64>", "signature": "<base64>", "test": false}.
 6. Verify: base64-decode both; check the signature over the decoded license bytes with RSA PKCS#1 v1.5 and SHA-256 using the public key above.
-7. Then parse the license JSON and check that product_id is {$productId} and device_id is this computer. Only then save "license" and "signature" to disk.
+7. Then parse the license JSON and check that product_id is {$id} and device_id is this computer. Only then save "license" and "signature" to disk.
 8. Repeat the checks of steps 6 and 7 every time the saved license is loaded.
 9. The license JSON also has "expires_at" (ISO 8601, or null = never expires) and "renew_url" (or null).
 10. If expires_at is in the past, do not run on that license. Also save the latest time the program has seen, and refuse if the computer clock is more than a day earlier than it.

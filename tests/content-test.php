@@ -35,6 +35,7 @@ foreach ([
     'CREATE TABLE messages (id INTEGER PRIMARY KEY, to_id INT, is_read INT)',
     'CREATE TABLE cart_items (user_id INT, qty INT)',
     'CREATE TABLE wishlist (user_id INT, product_id INT)',
+    'CREATE TABLE settings (k TEXT, v TEXT)',   // the FAQ reads the commission rate
     "CREATE TABLE content_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, title_ru TEXT NOT NULL DEFAULT '', title_en TEXT NOT NULL DEFAULT '', body_ru TEXT NOT NULL, body_en TEXT NOT NULL, position INT NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'published')",
     trim(preg_replace('~^--.*$~m', '', file_get_contents(ROOT . '/database/migrations/015_content_sections.sql')), " \r\n;"),
     "INSERT INTO users (id, email, name, role) VALUES (1, 'a@x', 'Admin', 'admin'), (2, 'v@x', 'Seller', 'vendor'), (3, 'c@x', 'Buyer', 'customer'), (4, 'g@x', 'Agent', 'agent'), (5, 's@x', 'Supp', 'supplier')",
